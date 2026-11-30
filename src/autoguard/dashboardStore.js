@@ -23,6 +23,10 @@ const state = reactive({
   inFlightScans: 0,
   roomLastEventAt: '',
   roomRuntimeInitialized: false,
+  vrcxPipelineStatus: 'waiting',
+  vrcxPipelineSource: '',
+  vrcxPipelineReason: '等待 VRCX 正常事件流程',
+  vrcxPipelineLastEventAt: '',
   initialized: false
 });
 
@@ -123,6 +127,12 @@ export async function dismissAutoGuardPendingFriend(userId) {
 export function getEnabledAutoGuardDomains() { return Object.keys(state.rules).filter(domain => state.rules[domain]); }
 export function recordAutoGuardScan(entry = {}) {
   state.scannedCount += 1; recordAutoGuardEvent({ action: 'scanned', ...entry });
+}
+export function setAutoGuardPipelineStatus({ status = 'waiting', source = 'VRCX event pipeline', reason = '' } = {}) {
+  state.vrcxPipelineStatus = status;
+  state.vrcxPipelineSource = source;
+  state.vrcxPipelineReason = reason;
+  state.vrcxPipelineLastEventAt = new Date().toISOString();
 }
 export function setAutoGuardRoomStats(stats = {}) {
   state.roomLocation = String(stats.location || '');
