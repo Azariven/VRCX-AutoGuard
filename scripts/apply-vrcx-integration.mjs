@@ -316,8 +316,7 @@ await patchFile("src/coordinators/userCoordinator.js", [
 
 await patchFile("src/coordinators/gameLogCoordinator.js", [
   [
-    "import * as workerTimers from 'worker-timers';",
-    "import * as workerTimers from 'worker-timers';\\n" +
+    "import { onAutoGuardRoomChanged, onAutoGuardPlayerJoined, onAutoGuardPlayerLeft } from '../autoguard/vrcxRoomRuntime.js';",
     "import { installAutoGuardVrcxStoreBridge, onAutoGuardRoomChanged, onAutoGuardPlayerJoined, onAutoGuardPlayerLeft } from '../autoguard/vrcxRoomRuntime.js';",
     "install live VRCX room-state bridge"
   ],
