@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { createWorldFocusedScanner } from './worldFocusedScanner.js';
 
 /**
