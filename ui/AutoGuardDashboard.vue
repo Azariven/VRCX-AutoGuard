@@ -8,6 +8,7 @@ import {
 const state = useAutoGuardDashboardState();
 const recentEvents = computed(() => [...state.events].slice(-100).reverse());
 const statusText = computed(() => state.enabled ? '防護已啟用' : '防護已停用');
+const pipelineLabel = computed(() => ({ connected: 'VRCX 正常事件流程已連線', paused: 'VRCX 流程暫停', disposed: 'VRCX 流程已停止' }[state.vrcxPipelineStatus] || '等待 VRCX 正常事件流程'));
 const eventLabel = event => ({
   blocked: '封鎖成功', error: '封鎖失敗', scanned: '已掃描', preview: '預覽命中（未封鎖）',
   'no-match': '未命中規則', 'pending-approval': '待你確認白名單',
@@ -19,7 +20,10 @@ const eventLabel = event => ({
   'profile-fetch-error': '個人檔案取得失敗',
   'scan-error': '掃描失敗，可重試',
   'match-not-confirmed': '第二次資料未確認命中',
-  'match-disabled': '命中但防護執行已停用'
+  'match-disabled': '命中但防護執行已停用',
+  'room-cleared': 'VRCX 已清空目前房間',
+  'player-join-ignored': '忽略不屬於目前房間的進房事件',
+  'pipeline-dispatch-error': 'VRCX 流程事件轉交失敗'
 }[event.action] || event.action || '事件');
 const eventClass = event => event.action === 'blocked' ? 'success' : event.action === 'error' ? 'danger' : 'muted';
 const formatTime = value => value ? new Date(value).toLocaleString() : '';
@@ -40,6 +44,13 @@ onMounted(() => { void initAutoGuardStore(); });
       <div><h2>AutoGuard 防護中心</h2><p>以目前所在世界為掃描核心；不掃描不在房間內的好友</p></div>
       <label class="toggle"><input type="checkbox" :checked="state.enabled" @change="onToggleEnabled"><span>{{ statusText }}</span></label>
     </header>
+    <section class="autoguard__pipeline" :class="'pipeline--' + state.vrcxPipelineStatus">
+      <div>
+        <strong>{{ pipelineLabel }}</strong>
+        <p>{{ state.vrcxPipelineReason }}</p>
+        <small>{{ state.vrcxPipelineSource || 'VRCX 原生協調器' }}<span v-if="state.vrcxPipelineLastEventAt"> · {{ formatTime(state.vrcxPipelineLastEventAt) }}</span></small>
+      </div>
+    </section>
     <div class="autoguard__stats">
       <article><strong>{{ state.scannedCount }}</strong><span>掃描次數</span></article>
       <article><strong>{{ state.blockedCount }}</strong><span>封鎖成功</span></article>
@@ -120,6 +131,9 @@ onMounted(() => { void initAutoGuardStore(); });
 
 <style scoped>
 .autoguard{display:grid;gap:18px;padding:24px;max-width:1100px;color:var(--foreground)}
+.autoguard__pipeline{border:1px solid var(--border);border-radius:12px;padding:14px 16px;background:var(--card);display:flex;align-items:center;gap:10px}
+.autoguard__pipeline strong{font-size:.95rem}.autoguard__pipeline p{margin-top:4px}.autoguard__pipeline small{display:block;margin-top:5px;opacity:.65}
+.pipeline--connected{border-left:4px solid #16a34a}.pipeline--paused{border-left:4px solid #d97706}.pipeline--waiting{border-left:4px solid var(--border)}
 .autoguard__header{display:flex;align-items:center;justify-content:space-between;gap:16px}
 h2,h3,p{margin:0}h2{font-size:1.4rem}h3{font-size:1rem;margin-bottom:12px}
 .autoguard__header p,.empty{opacity:.7;margin-top:5px}

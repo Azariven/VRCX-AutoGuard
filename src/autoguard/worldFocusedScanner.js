@@ -119,6 +119,11 @@ export function createWorldFocusedScanner({
 
   async function syncRoster(players = []) {
     let added = 0;
+    const snapshot = new Map();
+
+    // VRCX passes its committed playerList, which is a complete snapshot of
+    // the room. Reconcile removals as well as additions so stale occupants
+    // cannot survive a same-room roster restore.
     for (const player of players) {
       const rawId = player.userId || player.id || '';
       const id = normalizeUserId(rawId);
@@ -130,10 +135,26 @@ export function createWorldFocusedScanner({
         });
         continue;
       }
-      if (id === selfId || present.has(id)) continue;
+      if (id === selfId) continue;
+      snapshot.set(id, player);
+    }
+
+    for (const id of [...present.keys()]) {
+      if (snapshot.has(id)) continue;
+      present.delete(id);
+      pending.delete(id);
+      emit({ action: 'roster-player-removed', userId: id, reason: 'authoritative-vrcx-roster-snapshot' });
+    }
+
+    for (const [id, player] of snapshot) {
+      if (present.has(id)) {
+        present.set(id, { ...present.get(id), ...player, userId: id });
+        continue;
+      }
       present.set(id, { ...player, userId: id, joinedAt: player.joinedAt || Date.now() });
       added++;
     }
+
     const result = await scanInitialRoster();
     emit({ action: 'roster-synced', added, playerCount: present.size });
     return { ...result, added, playerCount: present.size };
@@ -177,6 +198,11 @@ export function createWorldFocusedScanner({
     if (id === selfId) {
       emit({ action: 'player-join-skipped', userId: id, reason: 'current-user' });
       return { action: 'ignored', reason: 'current-user' };
+    }
+    if (present.has(id)) {
+      // VRCX may replay an event while restoring the Game Log tail. Treat it
+      // as the same occupant, not as a second arrival or churn signal.
+      return scan(id, 'duplicate-vrcx-player-event');
     }
     emit({ action: 'player-joined', userId: id, displayName: String(player.displayName || '') });
     const now = Number.isFinite(player.timestamp) ? player.timestamp : Date.now();

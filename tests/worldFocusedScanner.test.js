@@ -183,3 +183,28 @@ test('missing player IDs are surfaced as diagnostics instead of silently disappe
   ));
   assert.equal(scanner.getStats().present, 0);
 });
+test('same-room VRCX roster snapshots remove occupants no longer present', async () => {
+  const events = [];
+  const first = id(20), second = id(21);
+  const scanner = createWorldFocusedScanner({
+    getProfile: userId => ({ id: userId, bio: '' }),
+    inspectProfile: async () => ({ action: 'no-match' }),
+    onEvent: event => events.push(event)
+  });
+  scanner.enterWorld({
+    currentLocation: 'wrld_snapshot:instance',
+    currentUserId: id(99),
+    players: [{ userId: first }, { userId: second }]
+  });
+  await scanner.scanInitialRoster();
+  assert.equal(scanner.getStats().present, 2);
+
+  await scanner.syncRoster([{ userId: first }]);
+  assert.equal(scanner.getStats().present, 1);
+  assert.equal(scanner.getStats().scanned, 2);
+  assert.ok(events.some(event =>
+    event.action === 'roster-player-removed' &&
+    event.userId === second &&
+    event.reason === 'authoritative-vrcx-roster-snapshot'
+  ));
+});

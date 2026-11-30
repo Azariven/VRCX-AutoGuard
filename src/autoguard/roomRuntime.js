@@ -2,17 +2,17 @@
 import { createWorldFocusedScanner } from './worldFocusedScanner.js';
 
 /**
- * Bridges VRCX room/player/profile events to the world-focused scanner.
- * All external VRCX APIs and stores are injected, keeping this module testable.
+ * Executes AutoGuard work from already-committed VRCX coordinator events.
+ *
+ * Public profiles are not fetched here. VRCX owns profile requests, caching,
+ * retries and normalization; onProfileAvailable resumes a pending scan after
+ * VRCX applies that profile to cachedProfiles.
  */
 export function createRoomScannerRuntime({
     inspectProfile,
     getProfile = () => null,
     getWhitelist = () => [],
     getCurrentUserId = () => '',
-    getCurrentLocation = () => '',
-    getPlayers = () => [],
-    fetchProfile = async () => {},
     onEvent = () => {},
     onStats = () => {},
     initialize = async () => {}
@@ -45,46 +45,29 @@ export function createRoomScannerRuntime({
         });
     }
 
-    async function requestMissingProfiles(players) {
-        const ids = [...new Set(players
-            .map(player => String(player?.userId || player?.id || ''))
-            .filter(Boolean))];
-        await Promise.all(ids.map(async userId => {
-            if (getProfile(userId)) return;
-            try {
-                await fetchProfile(userId);
-            } catch (error) {
-                const event = {
-                    action: 'profile-fetch-error',
-                    userId,
-                    message: String(error?.message || error)
-                };
-                lastEventAt = new Date().toISOString();
-                onEvent(event);
-                publish();
-            }
-        }));
-    }
-
-    async function onRoomChanged(location = getCurrentLocation(), players = getPlayers()) {
+    async function onRoomChanged(location, players = []) {
         if (disposed) return { action: 'disposed' };
         const targetLocation = String(location || '');
         const roster = Array.isArray(players) ? players : [];
 
-        // VRCX may replay or re-sync the roster without actually changing rooms.
-        // Merge that roster into the existing session instead of resetting its
-        // scanned set and making the dashboard jump back to zero.
-        const sameRoom = Boolean(targetLocation) &&
-            targetLocation === activeLocation &&
+        if (!targetLocation) {
+            activeLocation = '';
+            pendingLocation = '';
+            roomReady = Promise.resolve(true);
+            scanner.exitWorld();
+            emit({ action: 'room-cleared', reason: 'vrcx-room-reset' });
+            publish();
+            return { action: 'room-cleared' };
+        }
+
+        const sameRoom = targetLocation === activeLocation &&
             (pendingLocation === targetLocation || scanner.getStats().location === targetLocation);
         if (sameRoom) {
             if (pendingLocation === targetLocation) await roomReady;
-            if (disposed || activeLocation !== targetLocation ||
-                scanner.getStats().location !== targetLocation) {
+            if (disposed || activeLocation !== targetLocation || scanner.getStats().location !== targetLocation) {
                 return { action: 'stale-room-transition' };
             }
             const result = await scanner.syncRoster(roster);
-            await requestMissingProfiles(roster);
             publish();
             return result;
         }
@@ -92,70 +75,63 @@ export function createRoomScannerRuntime({
         activeLocation = targetLocation;
         pendingLocation = targetLocation;
         const transitionLocation = targetLocation;
-
-        // Publish the new location synchronously before awaiting persistence. A
-        // player-join callback can arrive while the store is still initializing.
         roomReady = (async () => {
             await initialize();
-            if (disposed || transitionLocation !== activeLocation ||
-                pendingLocation !== transitionLocation) return false;
+            if (disposed || activeLocation !== transitionLocation) return false;
             scanner.enterWorld({
                 currentLocation: transitionLocation,
                 players: roster,
                 currentUserId: getCurrentUserId()
             });
+            if (pendingLocation === transitionLocation) pendingLocation = '';
             publish();
             return true;
         })();
 
         const ready = await roomReady;
         if (!ready) return { action: 'stale-room-transition' };
-        if (pendingLocation === transitionLocation) pendingLocation = '';
 
         const result = await scanner.scanInitialRoster();
-        await requestMissingProfiles(roster);
         publish();
         return result;
     }
 
+    function emit(event) {
+        lastEventAt = new Date().toISOString();
+        onEvent({ at: lastEventAt, ...event });
+    }
+
     async function onPlayerJoined(player = {}) {
         if (disposed) return { action: 'disposed' };
-        await initialize();
         await roomReady;
 
-        const authoritativeLocation = String(activeLocation || getCurrentLocation() || player.location || '');
-        if (authoritativeLocation && scanner.getStats().location !== authoritativeLocation) {
-            // If no location event has initialized the scanner yet, initialize
-            // from VRCX's current roster. Never replace an active room with a
-            // stale location carried by an individual player event.
-            const initialRoster = activeLocation ? [] : getPlayers();
-            await onRoomChanged(authoritativeLocation, initialRoster);
+        const eventLocation = String(player.location || '');
+        if (!activeLocation) {
+            emit({ action: 'player-join-ignored', userId: String(player.userId || ''), reason: 'no-active-vrcx-room' });
+            return { action: 'ignored', reason: 'no-active-vrcx-room' };
         }
-        await roomReady;
+        if (eventLocation && eventLocation !== activeLocation) {
+            emit({
+                action: 'player-join-ignored',
+                userId: String(player.userId || ''),
+                reason: 'stale-room-event',
+                eventLocation,
+                activeLocation
+            });
+            return { action: 'ignored', reason: 'stale-room-event' };
+        }
 
         const result = await scanner.playerJoined({
             ...player,
             location: activeLocation
         });
-        if (result?.action === 'awaiting-profile') {
-            try {
-                await fetchProfile(String(player.userId || player.id || ''));
-            } catch (error) {
-                const event = {
-                    action: 'profile-fetch-error',
-                    userId: String(player.userId || player.id || ''),
-                    message: String(error?.message || error)
-                };
-                lastEventAt = new Date().toISOString();
-                onEvent(event);
-            }
-        }
         publish();
         return result;
     }
 
     async function onPlayerLeft(userId, timestamp = Date.now()) {
         if (disposed) return { action: 'disposed' };
+        if (!activeLocation) return { action: 'ignored', reason: 'no-active-vrcx-room' };
         const result = await scanner.playerLeft(userId, timestamp);
         publish();
         return result;
@@ -170,12 +146,10 @@ export function createRoomScannerRuntime({
         return result;
     }
 
-    async function syncCurrentRoster() {
-        return onRoomChanged(getCurrentLocation() || activeLocation, getPlayers());
-    }
-
     function dispose() {
         disposed = true;
+        activeLocation = '';
+        pendingLocation = '';
         scanner.exitWorld();
         publish();
     }
@@ -185,7 +159,6 @@ export function createRoomScannerRuntime({
         onPlayerJoined,
         onPlayerLeft,
         onProfileAvailable,
-        syncCurrentRoster,
         getStats: () => ({ ...scanner.getStats(), location: activeLocation, lastEventAt, initialized: !disposed }),
         dispose
     };
