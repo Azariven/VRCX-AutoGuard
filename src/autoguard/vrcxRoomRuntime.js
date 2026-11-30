@@ -43,6 +43,7 @@ function ensureRoomRuntime() {
         onLog: entry => recordAutoGuardEvent(entry),
         onScan: entry => recordAutoGuardScan(entry),
         isEnabled: () => useAutoGuardDashboardState().enabled,
+        isPreviewOnly: () => useAutoGuardDashboardState().previewOnly,
         getEnabledDomains: getEnabledAutoGuardDomains,
         ensureReady: initAutoGuardStore,
         isWhitelisted: userId => getAutoGuardWhitelist().includes(userId)
