@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { normalizeUserId, normalizeIdList } from './core.js';
+import { normalizeUserId } from './core.js';
 
 const DEFAULTS = Object.freeze({
   recentFriendWindowMs: 7 * 24 * 60 * 60 * 1000,
