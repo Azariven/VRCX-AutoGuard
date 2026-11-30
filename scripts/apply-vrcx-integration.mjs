@@ -313,4 +313,37 @@ await patchFile("src/coordinators/userCoordinator.js", [
   ]
 ]);
 
+
+await patchFile("src/coordinators/gameLogCoordinator.js", [
+  [
+    "import * as workerTimers from 'worker-timers';",
+    "import * as workerTimers from 'worker-timers';\\n" +
+    "import { installAutoGuardVrcxStoreBridge, onAutoGuardRoomChanged, onAutoGuardPlayerJoined, onAutoGuardPlayerLeft } from '../autoguard/vrcxRoomRuntime.js';",
+    "install live VRCX room-state bridge"
+  ],
+  [
+    "export async function tryLoadPlayerList() {\\n    const gameStore = useGameStore();",
+    "export async function tryLoadPlayerList() {\\n    installAutoGuardVrcxStoreBridge();\\n    const gameStore = useGameStore();",
+    "install room-state bridge before VRCX player-list restore"
+  ],
+  [
+    "export function addGameLogEvent(json) {\\n    return enqueueGameLogTask(() => processGameLogEvent(json));",
+    "export function addGameLogEvent(json) {\\n    installAutoGuardVrcxStoreBridge();\\n    return enqueueGameLogTask(() => processGameLogEvent(json));",
+    "install room-state bridge on raw VRCX log events"
+  ]
+]);
+
+await patchFile("src/coordinators/locationCoordinator.js", [
+  [
+    "import { useVrStore } from '../stores/vr';",
+    "import { useVrStore } from '../stores/vr';\\nimport { installAutoGuardVrcxStoreBridge } from '../autoguard/vrcxRoomRuntime.js';",
+    "connect AutoGuard to VRCX presence-location flow"
+  ],
+  [
+    "export function runUpdateCurrentUserLocationFlow() {\\n    const advancedSettingsStore = useAdvancedSettingsStore();",
+    "export function runUpdateCurrentUserLocationFlow() {\\n    installAutoGuardVrcxStoreBridge();\\n    const advancedSettingsStore = useAdvancedSettingsStore();",
+    "install live room bridge during VRCX location updates"
+  ]
+]);
+
 console.log("VRCX AutoGuard integration applied to " + root);
