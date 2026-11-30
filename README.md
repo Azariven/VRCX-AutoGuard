@@ -49,11 +49,19 @@ AutoGuard 的核心理念，是將可取得的公開個人檔案資訊與目前�
 - 沒有明確發送者 ID 的系統公告不會被當成玩家來源處理；白名單中的使用者會略過檢查與封鎖。
 
 #### 2. 以目前所在世界為核心的掃描設計
-- 以目前所在房間的玩家為主要掃描範圍，公開或私人房間皆適用。
-- 不掃描不在目前房間內的好友。
-- 玩家通常在同一房間工作階段只檢查一次，避免重複讀取與重複處理。
-- 對短時間大量進出、或房間人數突然大幅減少等異常事件，設計有限度的可疑對象重新檢查機制。
-- 新好友的審核與目前世界掃描分開處理；不會因為好友清單中存在某人，就直接認定對方有問題。
+- 直接接收 VRCX 的房間切換、玩家進房與離房事件；切換房間時會重設該房間的掃描工作階段。
+- 進入房間時會同步 VRCX 目前玩家名單；後續新加入的玩家也會進入同一掃描流程。
+- 不把房間外好友當作掃描對象；公開與私人房間均以目前所在房間為範圍。
+- 玩家在同一房間工作階段只會有一個進行中的掃描，成功後不重複掃描；短暫 API 或個人檔案錯誤不會永久鎖定該玩家，之後可重試。
+- 若玩家加入時尚未取得公開個人檔案，系統會等待 VRCX 載入資料，再接續掃描。
+- 掃描器會回報目前房間、追蹤玩家、已掃描、等待個人檔案及處理中的數量，供防護中心顯示即時狀態。
+- 新好友審核與目前世界掃描分開處理；不會因為好友清單中存在某人，就直接認定對方有問題。
+
+#### 3. 第二次資料確認、白名單與預覽
+- 第一次 Bio／Bio Link 命中指定網域後，系統會再次向 VRCX 取得該使用者的公開個人檔案，不以同一份快取資料代替第二次確認。
+- 第二次資料未命中、取得失敗或使用者 ID 不符時，不會封鎖；取得失敗會留下錯誤紀錄，該玩家仍可重試。
+- 白名單玩家仍會進行檢查；只有防護開關已啟用、第二次資料仍命中且預覽模式關閉時，確認命中才會覆蓋白名單並送出封鎖請求。
+- 預覽模式預設開啟，命中只會記錄，不會發出封鎖請求；防護開關與預覽模式是兩個獨立設定。
 
 #### 3. 白名單與人工審核
 - 可自行新增、移除白名單。
@@ -132,11 +140,19 @@ The goal is not to claim that every bot can be detected, or to exploit VRChat or
 - System announcements without a concrete sender ID are ignored, and users on the whitelist are skipped.
 
 #### 2. Current-world-focused scanning design
-- Focuses on players in the room you are currently in, whether the instance is public or private.
-- Does not scan friends who are outside your current instance.
-- Normally checks a player once per room session to reduce duplicate work.
-- Includes a bounded suspicious-candidate recheck design for unusual bursts of joins/leaves or sudden large drops in room population.
-- Keeps friend review separate from room scanning; being present in a friend list alone is not treated as evidence of abuse.
+- Consumes VRCX room-transition, player-joined, and player-left events directly; changing rooms resets the scanner's room session.
+- Hydrates the initial player roster from VRCX when entering a room, then processes later arrivals through the same scan pipeline.
+- Uses only the active room as the scan scope; friends outside the current instance are not scanned. Public and private instances are both supported.
+- Allows only one in-flight scan per player per room session and does not repeat successful scans. A temporary API or profile error does not permanently suppress future retries.
+- If a player's public profile is not yet available on join, AutoGuard waits for VRCX to load it and then resumes the pending scan.
+- Reports the active room, tracked players, scanned players, pending profiles, and in-flight scans to the Security Center.
+- Keeps friend review separate from room scanning; presence in a friend list alone is not evidence of abuse.
+
+#### 3. Second-pass confirmation, whitelist, and preview
+- After an initial Bio/Bio Link domain match, AutoGuard makes a separate public-profile request through VRCX to confirm the match; it does not treat the same cached response as a second confirmation.
+- No block is sent when the second response no longer matches, the fetch fails, or the returned user ID is invalid. Fetch failures are logged and the player remains eligible for retry.
+- Whitelisted players are still scanned. A confirmed match overrides the whitelist only when protection is enabled and Preview Only is disabled.
+- Preview Only is enabled by default and records matches without sending block requests. It is independent of the main protection switch.
 
 #### 3. Whitelist and manual review
 - Add or remove users from your own whitelist.
