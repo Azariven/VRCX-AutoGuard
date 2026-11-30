@@ -22,6 +22,7 @@ export function createRoomScannerRuntime({
     let activeLocation = '';
     let lastEventAt = '';
     let disposed = false;
+    let pendingLocation = '';
     let roomReady = Promise.resolve(true);
 
     const scanner = createWorldFocusedScanner({
@@ -67,15 +68,37 @@ export function createRoomScannerRuntime({
 
     async function onRoomChanged(location = getCurrentLocation(), players = getPlayers()) {
         if (disposed) return { action: 'disposed' };
-        activeLocation = String(location || '');
-        const transitionLocation = activeLocation;
+        const targetLocation = String(location || '');
         const roster = Array.isArray(players) ? players : [];
+
+        // VRCX may replay or re-sync the roster without actually changing rooms.
+        // Merge that roster into the existing session instead of resetting its
+        // scanned set and making the dashboard jump back to zero.
+        const sameRoom = Boolean(targetLocation) &&
+            targetLocation === activeLocation &&
+            (pendingLocation === targetLocation || scanner.getStats().location === targetLocation);
+        if (sameRoom) {
+            if (pendingLocation === targetLocation) await roomReady;
+            if (disposed || activeLocation !== targetLocation ||
+                scanner.getStats().location !== targetLocation) {
+                return { action: 'stale-room-transition' };
+            }
+            const result = await scanner.syncRoster(roster);
+            await requestMissingProfiles(roster);
+            publish();
+            return result;
+        }
+
+        activeLocation = targetLocation;
+        pendingLocation = targetLocation;
+        const transitionLocation = targetLocation;
 
         // Publish the new location synchronously before awaiting persistence. A
         // player-join callback can arrive while the store is still initializing.
         roomReady = (async () => {
             await initialize();
-            if (disposed || transitionLocation !== activeLocation) return false;
+            if (disposed || transitionLocation !== activeLocation ||
+                pendingLocation !== transitionLocation) return false;
             scanner.enterWorld({
                 currentLocation: transitionLocation,
                 players: roster,
@@ -87,6 +110,7 @@ export function createRoomScannerRuntime({
 
         const ready = await roomReady;
         if (!ready) return { action: 'stale-room-transition' };
+        if (pendingLocation === transitionLocation) pendingLocation = '';
 
         const result = await scanner.scanInitialRoster();
         await requestMissingProfiles(roster);
