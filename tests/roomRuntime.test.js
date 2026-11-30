@@ -62,7 +62,7 @@ test('player join with missing profile fetches it and scans when VRCX applies th
     assert.equal(runtime.getStats().pending, 0);
 });
 
-test('stale location on join starts a clean room session without carrying old players', async () => {
+test('stale player-join location cannot override the latest VRCX room transition', async () => {
     const seen = [];
     const runtime = createRoomScannerRuntime({
         inspectProfile: async (_profile, _selfId, context) => {
@@ -73,13 +73,13 @@ test('stale location on join starts a clean room session without carrying old pl
         getCurrentUserId: () => userId(99),
         onStats: () => {}
     });
-    await runtime.onRoomChanged('wrld_old:instance', [{ userId: userId(4) }]);
+    await runtime.onRoomChanged('wrld_new:instance', []);
     await runtime.onPlayerJoined({
         userId: userId(5),
-        location: 'wrld_new:instance',
+        location: 'wrld_old:instance',
         timestamp: 5000
     });
     assert.equal(runtime.getStats().location, 'wrld_new:instance');
     assert.equal(runtime.getStats().present, 1);
-    assert.ok(seen.every(location => location === 'wrld_old:instance' || location === 'wrld_new:instance'));
+    assert.deepEqual(seen, ['wrld_new:instance']);
 });
