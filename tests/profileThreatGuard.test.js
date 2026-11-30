@@ -37,15 +37,32 @@ test("deduplicates repeated profile loads", async () => {
   assert.equal(result.action, "already-blocked");
 });
 
-test("does not block a whitelisted account even when its profile matches a domain", async () => {
+test("a confirmed profile-domain match overrides whitelist during active enforcement", async () => {
   let calls = 0;
   const guard = createProfileThreatGuard({
     sendBlock: async () => { calls++; return { ok: true }; },
-    isWhitelisted: userId => userId === id
+    isWhitelisted: userId => userId === id,
+    isEnabled: () => true,
+    isPreviewOnly: () => false
   });
   const result = await guard.inspect({ id, bio: "hexed.cc" }, "", { source: "group-invite" });
-  assert.equal(result.action, "whitelisted");
+  assert.equal(result.action, "blocked");
+  assert.equal(result.whitelistOverride, true);
+  assert.equal(calls, 1);
+});
+
+test("a first-pass domain match is not enforced when the second profile fetch does not confirm it", async () => {
+  let calls = 0;
+  const entries = [];
+  const guard = createProfileThreatGuard({
+    sendBlock: async () => { calls++; return { ok: true }; },
+    confirmProfile: async userId => ({ id: userId, displayName: "clean", bio: "ordinary profile" }),
+    onLog: entry => entries.push(entry)
+  });
+  const result = await guard.inspect({ id, displayName: "changed", bio: "hexed.cc" });
+  assert.equal(result.action, "match-not-confirmed");
   assert.equal(calls, 0);
+  assert.equal(entries.at(-1).action, "match-not-confirmed");
 });
 
 test("records the social event source when a profile is inspected", async () => {
