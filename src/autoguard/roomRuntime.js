@@ -84,10 +84,12 @@ export function createRoomScannerRuntime({
     async function onPlayerJoined(player = {}) {
         if (disposed) return { action: 'disposed' };
         await initialize();
-        const eventLocation = String(player.location || getCurrentLocation() || activeLocation || '');
+        // The latest VRCX location transition is authoritative. Player-join
+        // records can still contain a cached location from the previous room.
+        const eventLocation = String(activeLocation || getCurrentLocation() || player.location || '');
         if (eventLocation && eventLocation !== activeLocation) {
-            // Do not carry a stale previous-room roster into the new instance.
-            await onRoomChanged(eventLocation, []);
+            // Only use the store roster when initializing the runtime for the first time.
+            await onRoomChanged(eventLocation, activeLocation ? [] : getPlayers());
         }
         const result = await scanner.playerJoined({
             ...player,
