@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: vrcx-team/VRCX
-          ref: v2026.11.14
+          ref: e819c4e4ee13218393fcf8263e7745971dfc9821
           path: vrcx-source
       - name: Copy AutoGuard modules and validate integration
         run: |
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: vrcx-team/VRCX
-          ref: v2026.11.14
+          ref: e819c4e4ee13218393fcf8263e7745971dfc9821
           path: vrcx-source
       - name: Copy AutoGuard modules and apply integration
         shell: pwsh
@@ -180,7 +180,7 @@ jobs:
           4. 開啟 Security Center，進入房間後查看「目前房間掃描狀態」與最近活動紀錄。
 
           ### 驗證範圍
-          此版本通過 AutoGuard 單元測試、VRCX v2026.11.14 整合套用、與未修改上游版本的型別檢查差異比對、VRCX 前端建置，以及 Windows x64 Electron 安裝包建置。CI 通過不等於已在使用者的 VRChat 工作階段完成現場驗證。
+          此版本通過 AutoGuard 單元測試、VRCX commit e819c4e4ee13218393fcf8263e7745971dfc9821 整合套用、與未修改上游版本的型別檢查差異比對、VRCX 前端建置，以及 Windows x64 Electron 安裝包建置。CI 通過不等於已在使用者的 VRChat 工作階段完成現場驗證。
 
           ### 版本資訊
           - 日期：2026-11-30
@@ -212,13 +212,13 @@ jobs:
           4. Open Security Center, enter a room, and review the live room scanning status and activity history.
 
           ### Validation scope
-          This build passed AutoGuard unit tests, integration application against VRCX v2026.11.14, type-diagnostic comparison against unmodified upstream VRCX, renderer build, and Windows x64 Electron installer build. CI success does not constitute live testing in the user's VRChat session.
+          This build passed AutoGuard unit tests, integration application against VRCX commit e819c4e4ee13218393fcf8263e7745971dfc9821, type-diagnostic comparison against unmodified upstream VRCX, renderer build, and Windows x64 Electron installer build. CI success does not constitute live testing in the user's VRChat session.
 
           ### Build information
           - Date: 2026-11-30
           - Platform: Windows x64
           - AutoGuard source commit: $env:GITHUB_SHA
-          - Upstream VRCX: v2026.11.14
+          - Upstream VRCX commit: e819c4e4ee13218393fcf8263e7745971dfc9821
           "@
           Set-Content -Path "release-assets/README-Install.md" -Value $guide -Encoding utf8
 
@@ -228,12 +228,12 @@ jobs:
           ## 繁體中文
           本版修正房間掃描事件鏈：VRCX 的房間切換、玩家進出及公開個人檔案快取事件現在會更新 AutoGuard 掃描器。防護中心加入追蹤玩家、已掃描、等待個人檔案及處理中數量。同房間重複同步名單不會重設計數；缺少有效 User ID 的事件會顯示略過原因。可疑 Bio／Bio Link 命中必須重新取得公開個人檔案再次確認；失敗或第二次未命中不會封鎖。白名單仍會掃描，只有啟用防護且關閉預覽模式時，已確認命中才可覆蓋白名單。預覽模式預設開啟。
 
-          此版本以 VRCX v2026.11.14 為整合基線。CI 通過涵蓋 AutoGuard 測試、整合套用、上游差異型別檢查、renderer build 與 Windows x64 installer build；仍需使用者在實際 VRCX／VRChat 工作階段確認事件有正常抵達。
+          此版本以 VRCX commit e819c4e4ee13218393fcf8263e7745971dfc9821 為整合基線。CI 通過涵蓋 AutoGuard 測試、整合套用、上游差異型別檢查、renderer build 與 Windows x64 installer build；仍需使用者在實際 VRCX／VRChat 工作階段確認事件有正常抵達。
 
           ## English
           This build fixes the room-scanning event path: VRCX room transitions, player join/leave events, and applied public-profile events now update the AutoGuard scanner. The dashboard reports tracked players, scanned players, pending profiles, and in-flight scans. Repeated roster syncs in the same room preserve scan state; invalid or missing player IDs are explicitly logged. A suspicious Bio/Bio Link match requires a fresh second public-profile fetch; a failed fetch or an unconfirmed match never triggers a block. Whitelisted users are still scanned; a confirmed match overrides the whitelist only when protection is enabled and Preview Only is off. Preview Only is enabled by default.
 
-          Built against VRCX v2026.11.14. CI covers AutoGuard tests, integration application, upstream type-diagnostic comparison, renderer build, and Windows x64 installer build. The release still requires in-client confirmation in a real VRCX/VRChat session.
+          Built against VRCX commit e819c4e4ee13218393fcf8263e7745971dfc9821. CI covers AutoGuard tests, integration application, upstream type-diagnostic comparison, renderer build, and Windows x64 installer build. The release still requires in-client confirmation in a real VRCX/VRChat session.
           "@
           Set-Content -Path "release-assets/RELEASE-NOTES.md" -Value $notes -Encoding utf8
 
