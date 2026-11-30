@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Subscribes AutoGuard to VRCX's live room state.
  *
