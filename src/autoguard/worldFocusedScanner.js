@@ -108,6 +108,19 @@ export function createWorldFocusedScanner({
     return { action: 'roster-scanned', count: results.length, results };
   }
 
+  async function syncRoster(players = []) {
+    let added = 0;
+    for (const player of players) {
+      const id = normalizeUserId(player.userId || player.id);
+      if (!id || id === selfId || present.has(id)) continue;
+      present.set(id, { ...player, joinedAt: player.joinedAt || Date.now() });
+      added++;
+    }
+    const result = await scanInitialRoster();
+    emit({ action: 'roster-synced', added, playerCount: present.size });
+    return { ...result, added, playerCount: present.size };
+  }
+
   function trim(now) {
     while (timeline.length && now - timeline[0].at > Math.max(config.churnWindowMs, config.massLeaveWindowMs)) timeline.shift();
     while (timeline.length > config.maxHistory) timeline.shift();
@@ -160,7 +173,7 @@ export function createWorldFocusedScanner({
   }
 
   return {
-    setFriendAdded, enterWorld, scanInitialRoster, playerJoined, playerLeft, profileAvailable, exitWorld,
+    setFriendAdded, enterWorld, scanInitialRoster, syncRoster, playerJoined, playerLeft, profileAvailable, exitWorld,
     isInCurrentWorld: id => present.has(normalizeUserId(id)),
     getStats: () => ({ location, present: present.size, scanned: scanned.size, pending: pending.size, inFlight: inFlight.size })
   };
