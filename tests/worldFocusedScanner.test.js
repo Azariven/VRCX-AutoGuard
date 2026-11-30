@@ -138,3 +138,24 @@ test('initial roster is scanned through the same one-scan-per-session path', asy
   assert.deepEqual(calls, [id(8), id(9)]);
   assert.equal(scanner.getStats().scanned, 2);
 });
+test('profile verification errors do not mark the player scanned and can be retried', async () => {
+  const idValue = id(12);
+  let attempts = 0;
+  const scanner = createWorldFocusedScanner({
+    getProfile: userId => ({ id: userId, bio: 'hexed.cc' }),
+    inspectProfile: async () => {
+      attempts++;
+      return attempts === 1
+        ? { action: 'error', message: 'second profile fetch failed' }
+        : { action: 'preview' };
+    }
+  });
+  scanner.enterWorld({ currentLocation: 'wrld_verify:instance', currentUserId: id(99) });
+  const first = await scanner.playerJoined({ userId: idValue, timestamp: 12000 });
+  assert.equal(first.action, 'error');
+  assert.equal(scanner.getStats().scanned, 0);
+  const retry = await scanner.playerJoined({ userId: idValue, timestamp: 12001 });
+  assert.equal(retry.action, 'preview');
+  assert.equal(scanner.getStats().scanned, 1);
+  assert.equal(attempts, 2);
+});
