@@ -57,3 +57,18 @@ test("records the social event source when a profile is inspected", async () => 
   await guard.inspect({ id, bio: "ordinary profile" }, "", { source: "group-recommendation", eventId: "event-42" });
   assert.equal(entries.at(-1).source, "group-recommendation");
 });
+
+test("preview-only mode records a matching domain without sending a block request", async () => {
+  let calls = 0;
+  const entries = [];
+  const guard = createProfileThreatGuard({
+    sendBlock: async () => { calls++; return { ok: true }; },
+    isPreviewOnly: () => true,
+    onLog: entry => entries.push(entry)
+  });
+  const result = await guard.inspect({ id, displayName: "preview", bio: "hexed.cc" });
+  assert.equal(result.action, "preview");
+  assert.deepEqual(result.matchedDomains, ["hexed.cc"]);
+  assert.equal(calls, 0);
+  assert.equal(entries.at(-1).action, "preview");
+});
