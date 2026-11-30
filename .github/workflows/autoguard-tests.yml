@@ -186,7 +186,7 @@ jobs:
           - 日期：2026-11-30
           - 平台：Windows x64
           - AutoGuard 原始碼 commit：$env:GITHUB_SHA
-          - 上游 VRCX：v2026.11.14
+          - 上游 VRCX commit：e819c4e4ee13218393fcf8263e7745971dfc9821
 
           ---
 
@@ -253,6 +253,15 @@ jobs:
       - name: Publish GitHub Release
         shell: pwsh
         run: |
+          # Refresh the existing preview tag so its source, installer, and notes
+          # all correspond to this fully validated commit.
+          & gh release view $env:RELEASE_TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            & gh release delete $env:RELEASE_TAG --cleanup-tag --yes
+            if ($LASTEXITCODE -ne 0) {
+              throw "Could not remove the previous preview release before refresh."
+            }
+          }
           $releaseAssets = @(
             "release-assets/VRCX-AutoGuard-Setup-Windows-x64.exe",
             "release-assets/VRCX-AutoGuard-Windows-x64-Full-Package.zip",
