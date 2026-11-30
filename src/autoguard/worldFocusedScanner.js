@@ -44,6 +44,16 @@ export function createWorldFocusedScanner({
     try {
       const result = await inspectProfile(profile, selfId, { reason, location, session });
       if (scanSession !== session || !present.has(id)) return { action: 'stale-session', userId: id };
+      if (result?.action === 'error' || result?.action === 'verification-error') {
+        pending.set(id, { reason, session, retry: true });
+        emit({
+          action: 'scan-error',
+          userId: id,
+          reason,
+          message: String(result.error?.message || result.error || result.message || 'Profile verification failed.')
+        });
+        return result;
+      }
       scanned.add(id);
       if (result?.action === 'no-match') {
         emit({ action: 'pending-approval', userId: id,
