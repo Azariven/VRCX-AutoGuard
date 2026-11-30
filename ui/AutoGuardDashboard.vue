@@ -37,6 +37,17 @@ onMounted(() => { void initAutoGuardStore(); });
       <article><strong>{{ state.failedCount }}</strong><span>封鎖失敗</span></article>
     </div>
     <section class="autoguard__rules">
+      <h3>目前房間掃描狀態</h3>
+      <div class="autoguard__room-stats">
+        <article><strong>{{ state.trackedPlayers }}</strong><span>追蹤中的玩家</span></article>
+        <article><strong>{{ state.scannedPlayers }}</strong><span>已掃描玩家</span></article>
+        <article><strong>{{ state.pendingProfiles }}</strong><span>等待個人檔案</span></article>
+        <article><strong>{{ state.inFlightScans }}</strong><span>掃描處理中</span></article>
+      </div>
+      <p class="empty">目前房間：{{ state.roomLocation || '尚未收到房間事件' }}</p>
+      <p class="empty">最後事件：{{ state.roomLastEventAt ? formatTime(state.roomLastEventAt) : '尚無房間事件' }}</p>
+    </section>
+    <section class="autoguard__rules">
       <h3>自動封鎖規則</h3>
       <label v-for="domain in ['hexed.cc', 'oversee.lol']" :key="domain" class="rule">
         <span><code>{{ domain }}</code><small>Bio 或 Bio Links 命中時封鎖</small></span>
@@ -98,7 +109,7 @@ h2,h3,p{margin:0}h2{font-size:1.4rem}h3{font-size:1rem;margin-bottom:12px}
 .autoguard__header p,.empty{opacity:.7;margin-top:5px}
 .autoguard__stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .autoguard__stats article,.autoguard__rules,.autoguard__activity{border:1px solid var(--border);border-radius:12px;padding:16px}
-.autoguard__stats article{display:grid;gap:5px}.autoguard__stats strong{font-size:1.7rem}.autoguard__stats span,.rule small{font-size:.85rem;opacity:.7}
+.autoguard__stats article,.autoguard__room-stats article{display:grid;gap:5px}.autoguard__stats strong,.autoguard__room-stats strong{font-size:1.7rem}.autoguard__stats span,.autoguard__room-stats span,.rule small{font-size:.85rem;opacity:.7}.autoguard__room-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}.autoguard__room-stats article{border:1px solid var(--border);border-radius:10px;padding:12px}
 .toggle,.rule{display:flex;align-items:center;gap:10px}.toggle{font-weight:600}
 .rule{justify-content:space-between;padding:12px 0;border-top:1px solid var(--border)}.rule span{display:grid;gap:5px}.rule input,.toggle input{width:18px;height:18px}
 .autoguard__activity ol{list-style:none;padding:0;margin:0}
@@ -107,5 +118,5 @@ h2,h3,p{margin:0}h2{font-size:1.4rem}h3{font-size:1rem;margin-bottom:12px}
 .autoguard__activity h3 small{font-size:.8rem;opacity:.6;font-weight:400;margin-left:8px}
 .autoguard .actions{display:flex;gap:8px;flex-wrap:wrap}.autoguard button{border:1px solid var(--border);border-radius:8px;padding:7px 10px;background:transparent;color:inherit;cursor:pointer}
 .autoguard .remove{opacity:.7}.tag--success{color:#16834a}.tag--danger{color:#c43d3d}.tag--muted{opacity:.7}
-@media(max-width:600px){.autoguard__header{align-items:flex-start;flex-direction:column}.autoguard__stats{grid-template-columns:1fr}.autoguard__activity li{align-items:flex-start;flex-direction:column}}
+@media(max-width:800px){.autoguard__room-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.autoguard__header{align-items:flex-start;flex-direction:column}.autoguard__stats{grid-template-columns:1fr}.autoguard__room-stats{grid-template-columns:1fr}.autoguard__activity li{align-items:flex-start;flex-direction:column}}
 </style>
