@@ -137,6 +137,7 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "        gameLog.type === 'player-joined' &&\n" +
     "        userId &&\n" +
     "        userId !== userStore.currentUser.id &&\n" +
+    "        userStore.cachedUsers.has(userId) &&\n" +
     "        !userStore.cachedProfiles.has(userId)\n" +
     "    ) {\n" +
     "        userRequest.getPublicProfile({ userId }).catch((error) => {\n" +
