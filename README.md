@@ -53,6 +53,7 @@ AutoGuard 的核心理念，是將可取得的公開個人檔案資訊與目前�
 - 進入房間時會同步 VRCX 目前玩家名單；後續新加入的玩家也會進入同一掃描流程。
 - 不把房間外好友當作掃描對象；公開與私人房間均以目前所在房間為範圍。
 - 同一房間重複收到玩家名單同步時會合併名單，不會重設已掃描狀態或把計數歸零。
+- 若 VRCX 的玩家事件或初始名單沒有提供有效 User ID，活動紀錄會標示原因，不會靜默略過。
 - 玩家在同一房間工作階段只會有一個進行中的掃描，成功後不重複掃描；短暫 API 或個人檔案錯誤不會永久鎖定該玩家，之後可重試。
 - 若玩家加入時尚未取得公開個人檔案，系統會等待 VRCX 載入資料，再接續掃描。
 - 掃描器會回報目前房間、追蹤玩家、已掃描、等待個人檔案及處理中的數量，供防護中心顯示即時狀態。
@@ -145,6 +146,7 @@ The goal is not to claim that every bot can be detected, or to exploit VRChat or
 - Hydrates the initial player roster from VRCX when entering a room, then processes later arrivals through the same scan pipeline.
 - Uses only the active room as the scan scope; friends outside the current instance are not scanned. Public and private instances are both supported.
 - Repeated roster synchronization within the same room merges player entries without resetting successful scan state or counters.
+- If a VRCX player event or initial roster entry lacks a valid User ID, the activity log records the reason instead of silently dropping it.
 - Allows only one in-flight scan per player per room session and does not repeat successful scans. A temporary API or profile error does not permanently suppress future retries.
 - If a player's public profile is not yet available on join, AutoGuard waits for VRCX to load it and then resumes the pending scan.
 - Reports the active room, tracked players, scanned players, pending profiles, and in-flight scans to the Security Center.

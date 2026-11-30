@@ -141,7 +141,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force release-assets | Out-Null
-          $installers = @(Get-ChildItem -Path "release-assets/download" -Filter "*.exe" -File)
+          $installers = @(Get-ChildItem -Path "release-assets/download" -Filter "*.exe" -File -Recurse)
           if ($installers.Count -ne 1) {
             throw "Expected exactly one Windows x64 installer, found $($installers.Count)."
           }
@@ -165,6 +165,8 @@ jobs:
           ### 本版修正
           - 將 VRCX 房間切換、玩家進房／離房事件正式接入 AutoGuard 房間掃描器。
           - 進房時同步 VRCX 當前玩家名單；後續玩家進房會進入同一掃描流程。
+          - 同房間重複同步名單不會重設已掃描狀態或計數。
+          - 缺少有效 User ID 的事件會在活動紀錄中列出原因，不再靜默略過。
           - VRCX 公開個人檔案載入完成後，會恢復等待中的玩家掃描。
           - 儀表板顯示目前房間、追蹤玩家、已掃描玩家、等待檔案及掃描處理中數量。
           - 可疑 Bio／Bio Link 命中會獨立重新取得一次公開個人檔案；第二次未確認或取得失敗時不封鎖。
@@ -195,6 +197,8 @@ jobs:
           ### Changes in this build
           - Connects VRCX room transitions and player join/leave events to the AutoGuard room scanner.
           - Hydrates the initial player roster from VRCX and scans subsequent arrivals through the same pipeline.
+          - Repeated roster syncs in the same room preserve scan state and counters.
+          - Player events without a valid User ID are reported in the activity log instead of being silently skipped.
           - Resumes pending player scans after VRCX applies the public profile to its profile cache.
           - Shows active room, tracked players, scanned players, pending profiles, and in-flight scans in the dashboard.
           - Re-fetches a suspicious public profile independently for second-pass Bio/Bio Link confirmation; no block is sent when the second fetch fails or no longer matches.
@@ -222,12 +226,12 @@ jobs:
           # VRCX AutoGuard Preview Build 92
 
           ## 繁體中文
-          本版修正房間掃描事件鏈：VRCX 的房間切換、玩家進出及公開個人檔案快取事件現在會更新 AutoGuard 掃描器。防護中心加入追蹤玩家、已掃描、等待個人檔案及處理中數量。可疑 Bio／Bio Link 命中必須重新取得公開個人檔案再次確認；失敗或第二次未命中不會封鎖。白名單仍會掃描，只有啟用防護且關閉預覽模式時，已確認命中才可覆蓋白名單。預覽模式預設開啟。
+          本版修正房間掃描事件鏈：VRCX 的房間切換、玩家進出及公開個人檔案快取事件現在會更新 AutoGuard 掃描器。防護中心加入追蹤玩家、已掃描、等待個人檔案及處理中數量。同房間重複同步名單不會重設計數；缺少有效 User ID 的事件會顯示略過原因。可疑 Bio／Bio Link 命中必須重新取得公開個人檔案再次確認；失敗或第二次未命中不會封鎖。白名單仍會掃描，只有啟用防護且關閉預覽模式時，已確認命中才可覆蓋白名單。預覽模式預設開啟。
 
           此版本以 VRCX v2026.11.14 為整合基線。CI 通過涵蓋 AutoGuard 測試、整合套用、上游差異型別檢查、renderer build 與 Windows x64 installer build；仍需使用者在實際 VRCX／VRChat 工作階段確認事件有正常抵達。
 
           ## English
-          This build fixes the room-scanning event path: VRCX room transitions, player join/leave events, and applied public-profile events now update the AutoGuard scanner. The dashboard reports tracked players, scanned players, pending profiles, and in-flight scans. A suspicious Bio/Bio Link match requires a fresh second public-profile fetch; a failed fetch or an unconfirmed match never triggers a block. Whitelisted users are still scanned; a confirmed match overrides the whitelist only when protection is enabled and Preview Only is off. Preview Only is enabled by default.
+          This build fixes the room-scanning event path: VRCX room transitions, player join/leave events, and applied public-profile events now update the AutoGuard scanner. The dashboard reports tracked players, scanned players, pending profiles, and in-flight scans. Repeated roster syncs in the same room preserve scan state; invalid or missing player IDs are explicitly logged. A suspicious Bio/Bio Link match requires a fresh second public-profile fetch; a failed fetch or an unconfirmed match never triggers a block. Whitelisted users are still scanned; a confirmed match overrides the whitelist only when protection is enabled and Preview Only is off. Preview Only is enabled by default.
 
           Built against VRCX v2026.11.14. CI covers AutoGuard tests, integration application, upstream type-diagnostic comparison, renderer build, and Windows x64 installer build. The release still requires in-client confirmation in a real VRCX/VRChat session.
           "@
