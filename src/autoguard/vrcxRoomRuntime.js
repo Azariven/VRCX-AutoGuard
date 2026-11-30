@@ -75,8 +75,12 @@ export function onAutoGuardRoomChanged(location, players = currentPlayers()) {
     return ensureRoomRuntime().onRoomChanged(location, players);
 }
 
-/** Called for every player-joined game-log event, even when Game Log UI is disabled. */
-export function onAutoGuardPlayerJoined({ userId, displayName = '', location = '', timestamp } = {}) {
+/**
+ * Called for every player-joined game-log event, even when Game Log UI is disabled.
+ * @param {any} player
+ */
+export function onAutoGuardPlayerJoined(player = {}) {
+    const { userId, displayName = '', location = '', timestamp } = player;
     return ensureRoomRuntime().onPlayerJoined({ userId, displayName, location, timestamp });
 }
 
