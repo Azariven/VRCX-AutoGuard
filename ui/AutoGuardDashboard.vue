@@ -11,7 +11,15 @@ const statusText = computed(() => state.enabled ? '防護已啟用' : '防護已
 const eventLabel = event => ({
   blocked: '封鎖成功', error: '封鎖失敗', scanned: '已掃描', preview: '預覽命中（未封鎖）',
   'no-match': '未命中規則', 'pending-approval': '待你確認白名單',
-  'awaiting-profile': '等待個人檔案', 'anomaly-rescan': '異常重掃'
+  'awaiting-profile': '等待個人檔案', 'anomaly-rescan': '異常重掃',
+  'world-entered': '已切換房間', 'roster-synced': '房間名單已同步',
+  'player-joined': '玩家進房', 'player-left': '玩家離房',
+  'player-join-skipped': '玩家事件未納入掃描',
+  'roster-player-skipped': '名單缺少有效 User ID',
+  'profile-fetch-error': '個人檔案取得失敗',
+  'scan-error': '掃描失敗，可重試',
+  'match-not-confirmed': '第二次資料未確認命中',
+  'match-disabled': '命中但防護執行已停用'
 }[event.action] || event.action || '事件');
 const eventClass = event => event.action === 'blocked' ? 'success' : event.action === 'error' ? 'danger' : 'muted';
 const formatTime = value => value ? new Date(value).toLocaleString() : '';
