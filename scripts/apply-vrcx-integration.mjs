@@ -322,12 +322,12 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
   ],
   [
     "export async function tryLoadPlayerList() {",
-    "export async function tryLoadPlayerList() {\\n    installAutoGuardVrcxStoreBridge();",
+    "export async function tryLoadPlayerList() {\n    installAutoGuardVrcxStoreBridge();",
     "install room-state bridge before VRCX player-list restore"
   ],
   [
     "export function addGameLogEvent(json) {",
-    "export function addGameLogEvent(json) {\\n    installAutoGuardVrcxStoreBridge();",
+    "export function addGameLogEvent(json) {\n    installAutoGuardVrcxStoreBridge();",
     "install room-state bridge on raw VRCX log events"
   ]
 ]);
@@ -335,12 +335,12 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
 await patchFile("src/coordinators/locationCoordinator.js", [
   [
     "import { useVrStore } from '../stores/vr';",
-    "import { useVrStore } from '../stores/vr';\\nimport { installAutoGuardVrcxStoreBridge } from '../autoguard/vrcxRoomRuntime.js';",
+    "import { useVrStore } from '../stores/vr';\nimport { installAutoGuardVrcxStoreBridge } from '../autoguard/vrcxRoomRuntime.js';",
     "connect AutoGuard to VRCX presence-location flow"
   ],
   [
     "export function runUpdateCurrentUserLocationFlow() {",
-    "export function runUpdateCurrentUserLocationFlow() {\\n    installAutoGuardVrcxStoreBridge();",
+    "export function runUpdateCurrentUserLocationFlow() {\n    installAutoGuardVrcxStoreBridge();",
     "install live room bridge during VRCX location updates"
   ]
 ]);
