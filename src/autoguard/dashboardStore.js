@@ -15,6 +15,13 @@ const state = reactive({
   scannedCount: 0,
   blockedCount: 0,
   failedCount: 0,
+  roomLocation: '',
+  trackedPlayers: 0,
+  scannedPlayers: 0,
+  pendingProfiles: 0,
+  inFlightScans: 0,
+  roomLastEventAt: '',
+  roomRuntimeInitialized: false,
   initialized: false
 });
 
@@ -113,6 +120,15 @@ export async function dismissAutoGuardPendingFriend(userId) {
 export function getEnabledAutoGuardDomains() { return Object.keys(state.rules).filter(domain => state.rules[domain]); }
 export function recordAutoGuardScan(entry = {}) {
   state.scannedCount += 1; recordAutoGuardEvent({ action: 'scanned', ...entry });
+}
+export function setAutoGuardRoomStats(stats = {}) {
+  state.roomLocation = String(stats.location || '');
+  state.trackedPlayers = Number.isFinite(stats.present) ? stats.present : 0;
+  state.scannedPlayers = Number.isFinite(stats.scanned) ? stats.scanned : 0;
+  state.pendingProfiles = Number.isFinite(stats.pending) ? stats.pending : 0;
+  state.inFlightScans = Number.isFinite(stats.inFlight) ? stats.inFlight : 0;
+  state.roomLastEventAt = String(stats.lastEventAt || '');
+  state.roomRuntimeInitialized = stats.initialized === true;
 }
 export function recordAutoGuardEvent(entry = {}) {
   const event = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
