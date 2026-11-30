@@ -178,6 +178,11 @@ export function createWorldFocusedScanner({
       emit({ action: 'player-join-skipped', userId: id, reason: 'current-user' });
       return { action: 'ignored', reason: 'current-user' };
     }
+    if (present.has(id)) {
+      // VRCX may replay an event while restoring the Game Log tail. Treat it
+      // as the same occupant, not as a second arrival or churn signal.
+      return scan(id, 'duplicate-vrcx-player-event');
+    }
     emit({ action: 'player-joined', userId: id, displayName: String(player.displayName || '') });
     const now = Number.isFinite(player.timestamp) ? player.timestamp : Date.now();
     present.set(id, { ...player, joinedAt: now });
