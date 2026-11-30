@@ -33,6 +33,13 @@ function requestPublicProfile(userId) {
     return request;
 }
 
+async function confirmPublicProfile(userId) {
+    // Deliberately bypass the initial-load dedupe: this is the independent
+    // second request required to confirm a suspicious Bio/Bio Link match.
+    const result = await userRequest.getPublicProfile({ userId });
+    return result?.ref || useUserStore().cachedProfiles.get(userId) || null;
+}
+
 function ensureRoomRuntime() {
     if (roomRuntime) return roomRuntime;
 
@@ -41,6 +48,7 @@ function ensureRoomRuntime() {
             moderated: userId,
             type: 'block'
         }),
+        confirmProfile: confirmPublicProfile,
         onLog: entry => recordAutoGuardEvent(entry),
         onScan: entry => recordAutoGuardScan(entry),
         isEnabled: () => useAutoGuardDashboardState().enabled,
