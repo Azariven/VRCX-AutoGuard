@@ -22,6 +22,7 @@ export function createRoomScannerRuntime({
     let activeLocation = '';
     let lastEventAt = '';
     let disposed = false;
+    let pendingLocation = '';
     let roomReady = Promise.resolve(true);
 
     const scanner = createWorldFocusedScanner({
@@ -51,6 +52,7 @@ export function createRoomScannerRuntime({
 
         if (!targetLocation) {
             activeLocation = '';
+            pendingLocation = '';
             roomReady = Promise.resolve(true);
             scanner.exitWorld();
             emit({ action: 'room-cleared', reason: 'vrcx-room-reset' });
@@ -59,14 +61,19 @@ export function createRoomScannerRuntime({
         }
 
         const sameRoom = targetLocation === activeLocation &&
-            scanner.getStats().location === targetLocation;
+            (pendingLocation === targetLocation || scanner.getStats().location === targetLocation);
         if (sameRoom) {
+            if (pendingLocation === targetLocation) await roomReady;
+            if (disposed || activeLocation !== targetLocation || scanner.getStats().location !== targetLocation) {
+                return { action: 'stale-room-transition' };
+            }
             const result = await scanner.syncRoster(roster);
             publish();
             return result;
         }
 
         activeLocation = targetLocation;
+        pendingLocation = targetLocation;
         const transitionLocation = targetLocation;
         roomReady = (async () => {
             await initialize();
@@ -76,6 +83,7 @@ export function createRoomScannerRuntime({
                 players: roster,
                 currentUserId: getCurrentUserId()
             });
+            if (pendingLocation === transitionLocation) pendingLocation = '';
             publish();
             return true;
         })();
@@ -141,6 +149,7 @@ export function createRoomScannerRuntime({
     function dispose() {
         disposed = true;
         activeLocation = '';
+        pendingLocation = '';
         scanner.exitWorld();
         publish();
     }
