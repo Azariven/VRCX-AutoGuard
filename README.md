@@ -49,7 +49,7 @@ AutoGuard 的核心理念，是將可取得的公開個人檔案資訊與目前�
 - 沒有明確發送者 ID 的系統公告不會被當成玩家來源處理；白名單中的使用者會略過檢查與封鎖。
 
 #### 2. 以目前所在世界為核心的掃描設計
-- 直接接收 VRCX 的房間切換、玩家進房與離房事件；切換房間時會重設該房間的掃描工作階段。
+- 持續訂閱 VRCX 的 `locationStore`、目前使用者 presence 與房間玩家名單；房間或名單變動時會同步到 AutoGuard。另保留 VRCX Game Log 的房間切換、玩家進房與離房事件作為即時補充，不再只依賴 Game Log 才能啟動掃描。
 - 進入房間時會同步 VRCX 目前玩家名單；後續新加入的玩家也會進入同一掃描流程。
 - 不把房間外好友當作掃描對象；公開與私人房間均以目前所在房間為範圍。
 - 同一房間重複收到玩家名單同步時會合併名單，不會重設已掃描狀態或把計數歸零。
@@ -94,7 +94,7 @@ AutoGuard 的核心理念，是將可取得的公開個人檔案資訊與目前�
 
 ### 專案狀態
 
-- 目標整合版本：VRCX commit `e819c4e4ee13218393fcf8263e7745971dfc9821`。
+- 目前整合基線：VRCX commit `e878bba870bc8aeee5bed532bb9dd95334fb4dea`（2026-11-29 上游 master）。
 - 專案包含自動化單元測試、VRCX 整合腳本與 Windows 建置流程。
 - 請以 GitHub Actions 最新成功的完整 Windows 建置為準；renderer 測試產物不是 Windows 安裝程式。
 
@@ -187,7 +187,7 @@ The goal is not to claim that every bot can be detected, or to exploit VRChat or
 
 ### Project Status
 
-- Target integration version: VRCX commit `e819c4e4ee13218393fcf8263e7745971dfc9821`.
+- Current integration baseline: VRCX commit `e878bba870bc8aeee5bed532bb9dd95334fb4dea` (upstream master, 2026-11-29).
 - The repository includes automated unit tests, a VRCX integration script, and a Windows build workflow.
 - Use the latest successful full Windows build from GitHub Actions. A renderer-only artifact is not a Windows installer.
 
