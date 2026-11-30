@@ -95,8 +95,17 @@ export function createWorldFocusedScanner({
     selfId = normalizeUserId(currentUserId);
     present.clear(); scanned.clear(); pending.clear(); inFlight.clear(); timeline.length = 0;
     for (const player of players) {
-      const id = normalizeUserId(player.userId || player.id);
-      if (id && id !== selfId) present.set(id, { ...player, joinedAt: player.joinedAt || Date.now() });
+      const rawId = player.userId || player.id || '';
+      const id = normalizeUserId(rawId);
+      if (!id) {
+        emit({
+          action: 'roster-player-skipped',
+          displayName: String(player.displayName || ''),
+          reason: 'missing-or-invalid-user-id'
+        });
+        continue;
+      }
+      if (id !== selfId) present.set(id, { ...player, userId: id, joinedAt: player.joinedAt || Date.now() });
     }
     emit({ action: 'world-entered', location, playerCount: present.size });
   }
@@ -111,9 +120,18 @@ export function createWorldFocusedScanner({
   async function syncRoster(players = []) {
     let added = 0;
     for (const player of players) {
-      const id = normalizeUserId(player.userId || player.id);
-      if (!id || id === selfId || present.has(id)) continue;
-      present.set(id, { ...player, joinedAt: player.joinedAt || Date.now() });
+      const rawId = player.userId || player.id || '';
+      const id = normalizeUserId(rawId);
+      if (!id) {
+        emit({
+          action: 'roster-player-skipped',
+          displayName: String(player.displayName || ''),
+          reason: 'missing-or-invalid-user-id'
+        });
+        continue;
+      }
+      if (id === selfId || present.has(id)) continue;
+      present.set(id, { ...player, userId: id, joinedAt: player.joinedAt || Date.now() });
       added++;
     }
     const result = await scanInitialRoster();
@@ -146,8 +164,21 @@ export function createWorldFocusedScanner({
   }
 
   async function playerJoined(player = {}) {
-    const id = normalizeUserId(player.userId || player.id);
-    if (!id || id === selfId) return { action: 'ignored' };
+    const rawId = player.userId || player.id || '';
+    const id = normalizeUserId(rawId);
+    if (!id) {
+      emit({
+        action: 'player-join-skipped',
+        displayName: String(player.displayName || ''),
+        reason: 'missing-or-invalid-user-id'
+      });
+      return { action: 'ignored', reason: 'missing-or-invalid-user-id' };
+    }
+    if (id === selfId) {
+      emit({ action: 'player-join-skipped', userId: id, reason: 'current-user' });
+      return { action: 'ignored', reason: 'current-user' };
+    }
+    emit({ action: 'player-joined', userId: id, displayName: String(player.displayName || '') });
     const now = Number.isFinite(player.timestamp) ? player.timestamp : Date.now();
     present.set(id, { ...player, joinedAt: now });
     timeline.push({ id, type: 'join', at: now }); trim(now);
@@ -164,6 +195,7 @@ export function createWorldFocusedScanner({
     if (!id || !present.has(id)) return { action: 'ignored' };
     present.delete(id);
     timeline.push({ id, type: 'leave', at: timestamp }); trim(timestamp);
+    emit({ action: 'player-left', userId: id });
     await evaluate(timestamp);
     return { action: 'left', userId: id };
   }
