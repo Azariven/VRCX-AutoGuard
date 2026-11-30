@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted } from 'vue';
 import {
-  initAutoGuardStore, setAutoGuardEnabled, setAutoGuardRule,
+  initAutoGuardStore, setAutoGuardEnabled, setAutoGuardPreviewOnly, setAutoGuardRule,
   addAutoGuardWhitelist, removeAutoGuardWhitelist, recordAutoGuardPendingFriend, dismissAutoGuardPendingFriend, setAutoGuardFriendReviewSettings, useAutoGuardDashboardState
 } from '../../autoguard/dashboardStore.js';
 
@@ -9,13 +9,14 @@ const state = useAutoGuardDashboardState();
 const recentEvents = computed(() => [...state.events].slice(-100).reverse());
 const statusText = computed(() => state.enabled ? '防護已啟用' : '防護已停用');
 const eventLabel = event => ({
-  blocked: '封鎖成功', error: '封鎖失敗', scanned: '已掃描',
+  blocked: '封鎖成功', error: '封鎖失敗', scanned: '已掃描', preview: '預覽命中（未封鎖）',
   'no-match': '未命中規則', 'pending-approval': '待你確認白名單',
   'awaiting-profile': '等待個人檔案', 'anomaly-rescan': '異常重掃'
 }[event.action] || event.action || '事件');
 const eventClass = event => event.action === 'blocked' ? 'success' : event.action === 'error' ? 'danger' : 'muted';
 const formatTime = value => value ? new Date(value).toLocaleString() : '';
 const onToggleEnabled = event => setAutoGuardEnabled(!!event.currentTarget?.checked);
+const onTogglePreviewOnly = event => setAutoGuardPreviewOnly(!!event.currentTarget?.checked);
 const onToggleRule = (domain, event) => setAutoGuardRule(domain, !!event.currentTarget?.checked);
 const onToggleReview = event => setAutoGuardFriendReviewSettings({ autoBlockEnabled: !!event.currentTarget?.checked });
 const onInviteSlotChange = event => {
@@ -46,6 +47,13 @@ onMounted(() => { void initAutoGuardStore(); });
       </div>
       <p class="empty">目前房間：{{ state.roomLocation || '尚未收到房間事件' }}</p>
       <p class="empty">最後事件：{{ state.roomLastEventAt ? formatTime(state.roomLastEventAt) : '尚無房間事件' }}</p>
+    </section>
+    <section class="autoguard__rules">
+      <h3>防護執行模式</h3>
+      <label class="rule">
+        <span>預覽模式（只記錄命中，不送出封鎖）<small>預設開啟；關閉後才會依啟用規則送出封鎖請求</small></span>
+        <input type="checkbox" :checked="state.previewOnly" @change="onTogglePreviewOnly">
+      </label>
     </section>
     <section class="autoguard__rules">
       <h3>自動封鎖規則</h3>
