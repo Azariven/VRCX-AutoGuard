@@ -83,3 +83,31 @@ test('stale player-join location cannot override the latest VRCX room transition
     assert.equal(runtime.getStats().present, 1);
     assert.deepEqual(seen, ['wrld_new:instance']);
 });
+
+test('replayed roster updates merge into the same room without resetting successful scans', async () => {
+    const calls = [];
+    const first = userId(10);
+    const second = userId(11);
+    const runtime = createRoomScannerRuntime({
+        inspectProfile: async profile => {
+            calls.push(profile.id);
+            return { action: 'no-match' };
+        },
+        getProfile: id => ({ id, bio: '' }),
+        getCurrentUserId: () => userId(99),
+        onStats: () => {}
+    });
+
+    await runtime.onRoomChanged('wrld_same:instance', [{ userId: first }]);
+    assert.equal(runtime.getStats().scanned, 1);
+
+    const sync = await runtime.onRoomChanged('wrld_same:instance', [
+        { userId: first },
+        { userId: second }
+    ]);
+
+    assert.equal(sync.action, 'roster-scanned');
+    assert.equal(runtime.getStats().present, 2);
+    assert.equal(runtime.getStats().scanned, 2);
+    assert.deepEqual(calls, [first, second]);
+});
