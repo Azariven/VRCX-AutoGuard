@@ -47,7 +47,13 @@ function resolveActiveRoomLocation() {
 
 function currentPlayers(location = resolveActiveRoomLocation()) {
     const locationStore = useLocationStore();
+    const gameStore = useGameStore();
+    const advancedSettingsStore = useAdvancedSettingsStore();
     const playerList = locationStore.lastLocation?.playerList;
+    // Game Log is the source of VRCX's local player roster. When it is disabled
+    // (or VRChat is not running), use presence for room identity and rely on
+    // the raw join/leave callbacks rather than replaying a stale cached roster.
+    if (!gameStore.isGameRunning || advancedSettingsStore.gameLogDisabled) return [];
     // Never carry a previous room's cached roster into a new presence location.
     if (String(locationStore.lastLocation?.location || '') !== String(location || '')) return [];
     if (!playerList || typeof playerList.values !== 'function') return [];
