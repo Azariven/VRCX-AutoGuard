@@ -133,12 +133,13 @@ test('VRCX room reset clears the current scanner session', async () => {
 
 test('a VRCX public-profile cache update resumes only a pending player in the active room', async () => {
     const calls = [];
+    let cachedProfile = null;
     const runtime = createRoomScannerRuntime({
         inspectProfile: async profile => {
             calls.push(profile.id);
             return { action: 'no-match' };
         },
-        getProfile: () => null,
+        getProfile: () => cachedProfile,
         getCurrentUserId: () => userId(99),
         onStats: () => {}
     });
@@ -149,9 +150,8 @@ test('a VRCX public-profile cache update resumes only a pending player in the ac
     const ignored = await runtime.onProfileAvailable({ id: userId(14), bio: '' });
     assert.equal(ignored.action, 'ignored');
 
-    const result = await runtime.onProfileAvailable({
-        id: userId(13), displayName: 'Pending', bio: ''
-    });
+    cachedProfile = { id: userId(13), displayName: 'Pending', bio: '' };
+    const result = await runtime.onProfileAvailable(cachedProfile);
     assert.equal(result.action, 'no-match');
     assert.deepEqual(calls, [userId(13)]);
 });
