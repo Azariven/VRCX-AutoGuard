@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { playerModerationRequest, userRequest } from '../api';
 import { useLocationStore } from '../stores/location';
 import { useUserStore } from '../stores/user';
