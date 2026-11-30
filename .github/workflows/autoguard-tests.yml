@@ -122,14 +122,14 @@ jobs:
           if-no-files-found: error
 
   publish-release:
-    if: "github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: publish Build 93')"
+    if: "github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: publish Build 94')"
     needs: [unit-tests, vrcx-integration, vrcx-windows-app]
     runs-on: windows-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: preview-2026.12.01-build93
+      RELEASE_TAG: preview-2026.12.01-build94
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -156,31 +156,37 @@ jobs:
           }
 
           $guide = @"
-          # VRCX AutoGuard Preview Build 93
+          # VRCX AutoGuard Preview Build 94
 
           ## 繁體中文
 
           VRCX AutoGuard 是免費、非官方的 VRCX 社群修改版本，整合 AutoGuard 防護中心。它不是官方 VRCX 的外掛，也不是 VRCX Team 的官方產品。
 
-          ### 本版修正
-          - 將 VRCX 房間切換、玩家進房／離房事件正式接入 AutoGuard 房間掃描器。
-          - 進房時同步 VRCX 當前玩家名單；後續玩家進房會進入同一掃描流程。
-          - 同房間重複同步名單不會重設已掃描狀態或計數。
-          - 缺少有效 User ID 的事件會在活動紀錄中列出原因，不再靜默略過。
-          - VRCX 公開個人檔案載入完成後，會恢復等待中的玩家掃描。
-          - 儀表板顯示目前房間、追蹤玩家、已掃描玩家、等待檔案及掃描處理中數量。
-          - 可疑 Bio／Bio Link 命中會獨立重新取得一次公開個人檔案；第二次未確認或取得失敗時不封鎖。
-          - 白名單玩家仍會掃描；只有防護啟用、第二次確認命中且預覽模式關閉時才可覆蓋白名單。
+          ### 本版核心：沿用 VRCX 原生事件流程
+          - AutoGuard 不再另開 Vue Store watcher 或輪詢 VRCX 的 locationStore。
+          - VRCX 先透過自己的協調器更新房間與玩家資料，再把同一份已正規化資料交給 AutoGuard。
+          - 房間切換與初始玩家名單還原，從 VRCX Game Log 協調流程轉交。
+          - 玩家進房／離房事件，在 VRCX 更新自己的玩家名單後轉交。
+          - 公開個人檔案在 VRCX 寫入 cachedProfiles 後轉交；一般掃描不會自行重複下載個人檔案。
+          - 第二次獨立公開檔案請求只保留給首次 Bio／Bio Link 命中的確認程序。
+          - VRCX Game Log 停用時，AutoGuard 顯示流程暫停並停止房間掃描，不會繞過 VRCX 的設定或建立另一份玩家名單。
+          - 同房間的 VRCX 玩家名單是權威快照；名單變動會同步新增與移除追蹤對象，但不重設同房間已完成的掃描。
+          - 防護中心顯示 VRCX 原生管線連線／暫停狀態、目前房間、追蹤玩家、已掃描玩家、等待檔案及處理中數量。
+
+          ### 防護行為
+          - 可疑 Bio／Bio Link 命中指定網域後，會另行取得一次公開個人檔案確認；第二次未命中、資料失敗或 ID 不符時不封鎖。
+          - 白名單仍接受檢查；只有防護已啟用、第二次確認命中且預覽模式關閉時，才可覆蓋白名單。
           - 預覽模式預設開啟，命中只記錄，不送出封鎖請求。
 
           ### 安裝
           1. 完全關閉正在執行的 VRCX。
           2. 執行 VRCX-AutoGuard-Setup-Windows-x64.exe。
           3. 完成安裝後啟動 VRCX AutoGuard。
-          4. 開啟 Security Center，進入房間後查看「目前房間掃描狀態」與最近活動紀錄。
+          4. 保持 VRCX Game Log 正常啟用，進入有其他玩家的房間。
+          5. 開啟 Security Center，確認「VRCX 原生事件流程」顯示已連線，且追蹤玩家／已掃描玩家數量會更新。
 
           ### 驗證範圍
-          此版本通過 AutoGuard 單元測試、VRCX commit e878bba870bc8aeee5bed532bb9dd95334fb4dea 整合套用、與未修改上游版本的型別檢查差異比對、VRCX 前端建置，以及 Windows x64 Electron 安裝包建置。CI 通過不等於已在使用者的 VRChat 工作階段完成現場驗證。
+          此版本通過 AutoGuard 單元測試、VRCX 原生協調器整合套用、與未修改上游版本的型別診斷比較、VRCX 前端建置，以及 Windows x64 Electron 核心與安裝包建置。CI 成功不等於已在使用者的 VRChat 工作階段完成現場驗證。
 
           ### 版本資訊
           - 日期：2026-12-01
@@ -194,25 +200,31 @@ jobs:
 
           VRCX AutoGuard is a free, unofficial community-modified VRCX build with an integrated AutoGuard Security Center. It is not a plugin for the official VRCX application and is not an official VRCX Team product.
 
-          ### Changes in this build
-          - Connects VRCX room transitions and player join/leave events to the AutoGuard room scanner.
-          - Hydrates the initial player roster from VRCX and scans subsequent arrivals through the same pipeline.
-          - Repeated roster syncs in the same room preserve scan state and counters.
-          - Player events without a valid User ID are reported in the activity log instead of being silently skipped.
-          - Resumes pending player scans after VRCX applies the public profile to its profile cache.
-          - Shows active room, tracked players, scanned players, pending profiles, and in-flight scans in the dashboard.
-          - Re-fetches a suspicious public profile independently for second-pass Bio/Bio Link confirmation; no block is sent when the second fetch fails or no longer matches.
-          - Whitelisted players are still scanned. A confirmed match overrides the whitelist only when protection is enabled and Preview Only is disabled.
+          ### Core change: follow VRCX's native event pipeline
+          - AutoGuard no longer creates a parallel Vue Store watcher or polls VRCX locationStore.
+          - VRCX first updates its own room/player state through its coordinators, then forwards the same normalized objects to AutoGuard.
+          - Room transitions and initial roster restoration are forwarded from VRCX's Game Log coordinator.
+          - Player joins/leaves are forwarded after VRCX updates its own room player list.
+          - Public profiles are forwarded after VRCX writes them to cachedProfiles; ordinary scans do not download duplicate profile copies.
+          - A separate second public-profile request is retained only for confirming an initial Bio/Bio Link match.
+          - When VRCX Game Log is disabled, AutoGuard displays a paused pipeline and stops room scanning. It does not bypass VRCX settings or create a separate player roster.
+          - VRCX's same-room player list is treated as the authoritative snapshot. Added and removed occupants are reconciled without resetting completed scans in that room.
+          - Security Center reports native-pipeline connection/pause state, active room, tracked players, scanned players, pending profiles, and in-flight scans.
+
+          ### Protection behavior
+          - A suspicious Bio/Bio Link match requires a separate second public-profile fetch; no block is sent if the second result no longer matches, the request fails, or the returned ID differs.
+          - Whitelisted users are still checked; a whitelist override is possible only when protection is enabled, the second fetch confirms the match, and Preview Only is disabled.
           - Preview Only is enabled by default and records matches without sending block requests.
 
           ### Installation
           1. Fully exit VRCX.
           2. Run VRCX-AutoGuard-Setup-Windows-x64.exe.
           3. Complete setup and launch VRCX AutoGuard.
-          4. Open Security Center, enter a room, and review the live room scanning status and activity history.
+          4. Keep VRCX Game Log enabled and enter a room containing other players.
+          5. Open Security Center. Confirm that the VRCX native event pipeline is connected and tracked/scanned player counts update.
 
           ### Validation scope
-          This build passed AutoGuard unit tests, integration application against VRCX commit e878bba870bc8aeee5bed532bb9dd95334fb4dea, type-diagnostic comparison against unmodified upstream VRCX, renderer build, and Windows x64 Electron installer build. CI success does not constitute live testing in the user's VRChat session.
+          This build passed AutoGuard unit tests, native VRCX coordinator integration, type-diagnostic comparison against unmodified upstream VRCX, renderer build, and Windows x64 Electron core and installer builds. CI success does not constitute live testing in the user's VRChat session.
 
           ### Build information
           - Date: 2026-12-01
@@ -223,17 +235,23 @@ jobs:
           Set-Content -Path "release-assets/README-Install.md" -Value $guide -Encoding utf8
 
           $notes = @"
-          # VRCX AutoGuard Preview Build 93
+          # VRCX AutoGuard Preview Build 94
 
           ## 繁體中文
-          本版改用 VRCX 即時狀態橋接：訂閱 locationStore、目前使用者 presence 與房間玩家名單的反應式更新，並保留 Game Log 房間／玩家事件作為即時補充。VRCX 房間切換或名單變動會自動同步到掃描器。防護中心加入追蹤玩家、已掃描、等待個人檔案及處理中數量。同房間重複同步名單不會重設計數；缺少有效 User ID 的事件會顯示略過原因。可疑 Bio／Bio Link 命中必須重新取得公開個人檔案再次確認；失敗或第二次未命中不會封鎖。白名單仍會掃描，只有啟用防護且關閉預覽模式時，已確認命中才可覆蓋白名單。預覽模式預設開啟。
+          Build 94 把 AutoGuard 改成 VRCX 原生協調器流程的下游處理模組。VRCX 先更新自己的房間與玩家名單，再把相同的正規化資料送入 AutoGuard；公開個人檔案則在 VRCX 寫入 cachedProfiles 後才交由 AutoGuard 掃描。移除了獨立 Vue Store watcher，不再旁路監聽 locationStore，也不會為一般掃描重複下載公開檔案。只有首次 Bio／Bio Link 命中時，才會為第二次確認另行取得公開檔案。
 
-          此版本以 VRCX commit e878bba870bc8aeee5bed532bb9dd95334fb4dea 為整合基線。CI 包含 AutoGuard 測試、VRCX 整合套用、上游差異型別檢查、renderer build 與 Windows x64 installer build。仍需在實際 VRCX／VRChat 工作階段確認房間狀態與玩家名單同步。
+          VRCX Game Log 停用時，AutoGuard 會標示管線暫停並停止房間掃描，不會繞過 VRCX 的程序。VRCX 同房間名單被視為權威快照：名單移除的玩家會離開追蹤，但已完成的同房間掃描狀態不會因重同步而歸零。
+
+          本版亦修正初始 Game Log 還原時，唯一一筆 Location 記錄位於資料庫索引 0 會被忽略的情況。加入原生管線、玩家快照移除、同房間重複提交等測試。預覽模式預設開啟。
 
           ## English
-          This build adds a live VRCX state bridge: it subscribes to reactive locationStore, current-user presence, and room-roster updates, while retaining Game Log room/player events as a low-latency secondary path. VRCX room transitions and roster changes are synchronized into the scanner automatically. The dashboard reports tracked players, scanned players, pending profiles, and in-flight scans. Repeated roster syncs in the same room preserve scan state; invalid or missing player IDs are explicitly logged. A suspicious Bio/Bio Link match requires a fresh second public-profile fetch; a failed fetch or an unconfirmed match never triggers a block. Whitelisted users are still scanned; a confirmed match overrides the whitelist only when protection is enabled and Preview Only is off. Preview Only is enabled by default.
+          Build 94 makes AutoGuard a downstream processor in VRCX's native coordinator pipeline. VRCX updates its own room and player roster first, then forwards the same normalized data into AutoGuard. Public profiles are forwarded only after VRCX writes them to cachedProfiles. The parallel Vue Store watcher was removed; AutoGuard no longer polls locationStore or downloads duplicate public profiles for ordinary scans. A separate fetch is used only for second-pass confirmation after an initial Bio/Bio Link match.
 
-          Built against VRCX commit e878bba870bc8aeee5bed532bb9dd95334fb4dea. CI covers AutoGuard tests, VRCX integration, upstream type-diagnostic comparison, renderer build, and Windows x64 installer build. Real VRCX/VRChat room and roster synchronization still requires in-client confirmation.
+          When VRCX Game Log is disabled, AutoGuard marks the pipeline as paused and stops room scanning instead of bypassing VRCX's process. VRCX's same-room roster is authoritative: removed players leave tracking while completed scans in the same room are preserved across roster synchronization.
+
+          This build also fixes initial Game Log restoration when the only Location record is at database index 0. Tests cover the native event pipeline, authoritative roster removals, and duplicate room commits. Preview Only is enabled by default.
+
+          Built against VRCX commit e878bba870bc8aeee5bed532bb9dd95334fb4dea. CI covers unit tests, coordinator integration, upstream type-diagnostic comparison, renderer build, and Windows x64 packaging. In-client VRChat validation is still required.
           "@
           Set-Content -Path "release-assets/RELEASE-NOTES.md" -Value $notes -Encoding utf8
 
@@ -273,7 +291,7 @@ jobs:
           )
           $ghArgs = @("release", "create", $env:RELEASE_TAG) + $releaseAssets + @(
             "--target", $env:GITHUB_SHA,
-            "--title", "VRCX AutoGuard Preview Build 93",
+            "--title", "VRCX AutoGuard Preview Build 94",
             "--notes-file", "release-assets/RELEASE-NOTES.md",
             "--prerelease"
           )
