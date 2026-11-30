@@ -155,3 +155,33 @@ test('a VRCX public-profile cache update resumes only a pending player in the ac
     assert.equal(result.action, 'no-match');
     assert.deepEqual(calls, [userId(13)]);
 });
+test('duplicate room commits during VRCX initialization do not reset the active scan session', async () => {
+    let finishInitialization;
+    const initialize = () => new Promise(resolve => { finishInitialization = resolve; });
+    const calls = [];
+    const first = userId(30), second = userId(31);
+    const runtime = createRoomScannerRuntime({
+        inspectProfile: async profile => {
+            calls.push(profile.id);
+            return { action: 'no-match' };
+        },
+        getProfile: id => ({ id, bio: '' }),
+        getCurrentUserId: () => userId(99),
+        initialize,
+        onStats: () => {}
+    });
+
+    const initial = runtime.onRoomChanged('wrld_race:instance', [{ userId: first }]);
+    await Promise.resolve();
+    const replay = runtime.onRoomChanged('wrld_race:instance', [
+        { userId: first },
+        { userId: second }
+    ]);
+    finishInitialization();
+
+    await Promise.all([initial, replay]);
+    assert.equal(runtime.getStats().location, 'wrld_race:instance');
+    assert.equal(runtime.getStats().present, 2);
+    assert.equal(runtime.getStats().scanned, 2);
+    assert.deepEqual(calls.sort(), [first, second].sort());
+});
