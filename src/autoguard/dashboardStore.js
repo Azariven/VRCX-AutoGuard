@@ -6,6 +6,7 @@ import { FRIEND_REVIEW_DEFAULTS, getFriendReviewState } from './friendReviewPoli
 const CONFIG_KEY = 'VRCX_autoGuardConfig';
 const state = reactive({
   enabled: true,
+  previewOnly: true,
   rules: { 'hexed.cc': true, 'oversee.lol': true },
   whitelist: [],
   pendingApprovals: [],
@@ -26,7 +27,7 @@ const state = reactive({
 });
 
 function snapshot() {
-  return { enabled: state.enabled, rules: { ...state.rules }, whitelist: [...state.whitelist], pendingFriends: [...state.pendingFriends], friendReviewSettings: { ...state.friendReviewSettings } };
+  return { enabled: state.enabled, previewOnly: state.previewOnly, rules: { ...state.rules }, whitelist: [...state.whitelist], pendingFriends: [...state.pendingFriends], friendReviewSettings: { ...state.friendReviewSettings } };
 }
 export async function initAutoGuardStore() {
   if (state.initialized) return;
@@ -35,6 +36,7 @@ export async function initAutoGuardStore() {
     if (raw) {
       const saved = JSON.parse(raw);
       if (typeof saved.enabled === 'boolean') state.enabled = saved.enabled;
+      if (typeof saved.previewOnly === 'boolean') state.previewOnly = saved.previewOnly;
       for (const domain of Object.keys(state.rules)) {
         if (typeof saved.rules?.[domain] === 'boolean') state.rules[domain] = saved.rules[domain];
       }
@@ -53,6 +55,7 @@ async function persist() {
   catch (error) { console.error('[VRCX AutoGuard] Could not save settings:', error); }
 }
 export async function setAutoGuardEnabled(value) { state.enabled = Boolean(value); await persist(); }
+export async function setAutoGuardPreviewOnly(value) { state.previewOnly = Boolean(value); await persist(); }
 export async function setAutoGuardRule(domain, value) {
   if (!(domain in state.rules)) return;
   state.rules[domain] = Boolean(value); await persist();
