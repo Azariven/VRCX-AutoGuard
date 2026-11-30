@@ -22,12 +22,11 @@ export function createWorldFocusedScanner({
   let location = '', selfId = '', session = 0;
   const present = new Map(), scanned = new Set(), friendAddedAt = new Map();
   const timeline = [], pending = new Map(), inFlight = new Map();
-  const whitelisted = id => normalizeIdList(getWhitelist()).includes(id);
   const emit = event => onEvent({ at: new Date().toISOString(), ...event });
 
   async function scan(userId, reason) {
     const id = normalizeUserId(userId);
-    if (!id || id === selfId || !present.has(id) || whitelisted(id)) {
+    if (!id || id === selfId || !present.has(id)) {
       return { action: 'ignored', reason: 'not-in-world-or-whitelisted' };
     }
     if (scanned.has(id)) return { action: 'already-scanned', userId: id };
@@ -114,7 +113,7 @@ export function createWorldFocusedScanner({
     if (!rapid && !massLeave) return;
     const reason = massLeave ? 'mass-departure' : 'rapid-room-churn';
     const candidates = [...present.entries()]
-      .filter(([id]) => !whitelisted(id) && !scanned.has(id))
+      .filter(([id]) => !scanned.has(id))
       .sort((a, b) => massLeave
         ? (b[1].joinedAt || 0) - (a[1].joinedAt || 0)
         : (a[1].joinedAt || 0) - (b[1].joinedAt || 0))
