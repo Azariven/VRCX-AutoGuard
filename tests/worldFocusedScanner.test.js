@@ -16,15 +16,15 @@ test('scans a current-world player once and ignores repeat join events', async (
   assert.deepEqual(calls, [id(1)]);
 });
 
-test('whitelist prevents profile inspection', async () => {
+test('whitelisted players are still scanned so confirmed matches can be evaluated', async () => {
   let calls = 0;
   const scanner = createWorldFocusedScanner({
     getWhitelist: () => [id(2)], getProfile: userId => ({ id: userId }),
-    inspectProfile: async () => { calls++; }
+    inspectProfile: async () => { calls++; return { action: 'whitelisted' }; }
   });
   scanner.enterWorld({ currentLocation: 'private', currentUserId: id(99) });
   await scanner.playerJoined({ userId: id(2) });
-  assert.equal(calls, 0);
+  assert.equal(calls, 1);
 });
 
 test('recent friend-added timestamp is recognized only when the friend enters the world', async () => {
