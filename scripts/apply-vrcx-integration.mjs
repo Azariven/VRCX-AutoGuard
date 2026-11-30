@@ -160,6 +160,8 @@ await patchFile("src/coordinators/userCoordinator.js", [
     "    onLog: (entry) => recordAutoGuardEvent(entry),\n" +
     "    onScan: (entry) => recordAutoGuardScan(entry),\n" +
     "    isEnabled: () => useAutoGuardDashboardState().enabled,\n" +
+    "    isPreviewOnly: () => useAutoGuardDashboardState().previewOnly,\n" +
+    "    confirmProfile: async (userId) => (await userRequest.getPublicProfile({ userId })).ref,\n" +
     "    getEnabledDomains: getEnabledAutoGuardDomains,\n" +
     "    ensureReady: initAutoGuardStore,\n" +
     "    isWhitelisted: (userId) => getAutoGuardWhitelist().includes(userId)",
