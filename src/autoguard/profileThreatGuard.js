@@ -16,10 +16,11 @@ function collectProfileText(profile) {
  *  getEnabledDomains?: () => string[],
  *  onScan?: (entry: Record<string, any>) => void,
  *  ensureReady?: () => Promise<void>,
- *  isWhitelisted?: (userId: string) => boolean
+ *  isWhitelisted?: (userId: string) => boolean,
+ *  isPreviewOnly?: () => boolean
  * }} options
  */
-export function createProfileThreatGuard({ sendBlock, onLog = () => {}, isEnabled = () => true, getEnabledDomains = () => ["hexed.cc", "oversee.lol"], onScan = () => {}, ensureReady = async () => {}, isWhitelisted = () => false }) {
+export function createProfileThreatGuard({ sendBlock, onLog = () => {}, isEnabled = () => true, getEnabledDomains = () => ["hexed.cc", "oversee.lol"], onScan = () => {}, ensureReady = async () => {}, isWhitelisted = () => false, isPreviewOnly = () => false }) {
   if (typeof sendBlock !== "function") throw new TypeError("sendBlock must be a function");
   const blocked = new Set();
   const inFlight = new Map();
@@ -45,6 +46,19 @@ export function createProfileThreatGuard({ sendBlock, onLog = () => {}, isEnable
       return entry;
     }
     if (blocked.has(userId)) return { action: "already-blocked", userId, signals };
+    if (isPreviewOnly()) {
+      const entry = {
+        action: "preview",
+        userId,
+        displayName: String(profile?.displayName || ""),
+        source,
+        matchedDomains: signals.map(signal => signal.domain),
+        matchedRules: signals.map(signal => signal.id),
+        message: "Preview mode is enabled; no block request was sent."
+      };
+      onLog(entry);
+      return entry;
+    }
     if (inFlight.has(userId)) return inFlight.get(userId);
 
     const task = queue.enqueue(userId)
