@@ -215,6 +215,7 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "connect VRCX game-log events to AutoGuard room scanner"
   ],
   [
+    "        instanceStore.applyGroupDialogInstances();\n    }\n}\n\n/**\n * Core game log entry processor.",
     "        instanceStore.applyGroupDialogInstances();\n    }\n" +
     "    // Run even when the restored database contains only a Location row.\n" +
     "    void onAutoGuardRoomChanged(locationStore.lastLocation.location, [...locationStore.lastLocation.playerList.values()]);\n" +
