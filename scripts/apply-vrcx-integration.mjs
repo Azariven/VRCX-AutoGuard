@@ -204,4 +204,110 @@ await patchFile("src/localization/zh-TW.json", [
   ]
 ]);
 
+
+await patchFile("src/coordinators/gameLogCoordinator.js", [
+  [
+    "import * as workerTimers from 'worker-timers';",
+    "import * as workerTimers from 'worker-timers';\n" +
+    "import { onAutoGuardRoomChanged, onAutoGuardPlayerJoined, onAutoGuardPlayerLeft } from '../autoguard/vrcxRoomRuntime.js';",
+    "connect VRCX game-log events to AutoGuard room scanner"
+  ],
+  [
+    "        instanceStore.applyGroupDialogInstances();\n    }\n}\n\n/**\n * Core game log entry processor.",
+    "        instanceStore.applyGroupDialogInstances();\n" +
+    "        void onAutoGuardRoomChanged(locationStore.lastLocation.location, [...locationStore.lastLocation.playerList.values()]);\n" +
+    "    }\n}\n\n/**\n * Core game log entry processor.",
+    "scan the active room roster after VRCX restores the player list"
+  ],
+  [
+    "    let entry = undefined;\n" +
+    "    let persistedEntryPromise;\n" +
+    "    if (advancedSettingsStore.gameLogDisabled) {\n" +
+    "        return;\n" +
+    "    }\n" +
+    "    let userId = String(gameLog.userId || '');\n" +
+    "    if (!userId && gameLog.displayName) {\n" +
+    "        userId =\n" +
+    "            findUserByDisplayName(userStore.cachedUsers, gameLog.displayName, userStore.cachedUserIdsByDisplayName)\n" +
+    "                ?.id ?? '';\n" +
+    "    }",
+    "    let entry = undefined;\n" +
+    "    let persistedEntryPromise;\n" +
+    "    let userId = String(gameLog.userId || '');\n" +
+    "    if (!userId && gameLog.displayName) {\n" +
+    "        userId =\n" +
+    "            findUserByDisplayName(userStore.cachedUsers, gameLog.displayName, userStore.cachedUserIdsByDisplayName)\n" +
+    "                ?.id ?? '';\n" +
+    "    }\n" +
+    "    // AutoGuard consumes room events even when the VRCX Game Log UI is disabled.\n" +
+    "    if (advancedSettingsStore.gameLogDisabled) {\n" +
+    "        if (gameLog.type === 'location') {\n" +
+    "            void onAutoGuardRoomChanged(gameLog.location, []);\n" +
+    "        } else if (gameLog.type === 'player-joined') {\n" +
+    "            void onAutoGuardPlayerJoined({ userId, displayName: gameLog.displayName || '', location: locationStore.lastLocation.location || location || '', timestamp: Date.parse(gameLog.dt) });\n" +
+    "        } else if (gameLog.type === 'player-left') {\n" +
+    "            void onAutoGuardPlayerLeft(userId, Date.parse(gameLog.dt));\n" +
+    "        }\n" +
+    "        return;\n" +
+    "    }\n" +
+    "    if (gameLog.type === 'player-joined') {\n" +
+    "        void onAutoGuardPlayerJoined({ userId, displayName: gameLog.displayName || '', location: locationStore.lastLocation.location || location || '', timestamp: Date.parse(gameLog.dt) });\n" +
+    "    } else if (gameLog.type === 'player-left') {\n" +
+    "        void onAutoGuardPlayerLeft(userId, Date.parse(gameLog.dt));\n" +
+    "    }",
+    "process room player joins and leaves independently of Game Log display setting"
+  ],
+  [
+    "                locationStore.setLastLocation({\n" +
+    "                    date: Date.parse(gameLog.dt),\n" +
+    "                    location: gameLog.location,\n" +
+    "                    name: worldName,\n" +
+    "                    playerList: new Map(),\n" +
+    "                    friendList: new Map()\n" +
+    "                });\n" +
+    "                instanceStore.removeQueuedInstance(gameLog.location);",
+    "                locationStore.setLastLocation({\n" +
+    "                    date: Date.parse(gameLog.dt),\n" +
+    "                    location: gameLog.location,\n" +
+    "                    name: worldName,\n" +
+    "                    playerList: new Map(),\n" +
+    "                    friendList: new Map()\n" +
+    "                });\n" +
+    "                void onAutoGuardRoomChanged(gameLog.location, []);\n" +
+    "                instanceStore.removeQueuedInstance(gameLog.location);",
+    "reset scanner session after VRCX changes room"
+  ],
+  [
+    "                locationStore.setLastLocationLocation('traveling');\n" +
+    "                locationStore.setLastLocationDestination(gameLog.location);",
+    "                locationStore.setLastLocationLocation('traveling');\n" +
+    "                void onAutoGuardRoomChanged('', []);\n" +
+    "                locationStore.setLastLocationDestination(gameLog.location);",
+    "clear scanner when leaving a room"
+  ]
+]);
+
+await patchFile("src/coordinators/userCoordinator.js", [
+  [
+    "import { getAutoGuardWhitelist, getEnabledAutoGuardDomains, initAutoGuardStore, recordAutoGuardEvent, recordAutoGuardScan, useAutoGuardDashboardState } from '../autoguard/dashboardStore.js';",
+    "import { getAutoGuardWhitelist, getEnabledAutoGuardDomains, initAutoGuardStore, recordAutoGuardEvent, recordAutoGuardScan, useAutoGuardDashboardState } from '../autoguard/dashboardStore.js';\n" +
+    "import { onAutoGuardProfileAvailable } from '../autoguard/vrcxRoomRuntime.js';",
+    "notify the room scanner when VRCX applies a profile"
+  ],
+  [
+    "    if (useFriendStore().friends.has(ref.id)) {\n" +
+    "        updateUserProfile(ref);\n" +
+    "    }\n" +
+    "    return ref;",
+    "    if (useFriendStore().friends.has(ref.id)) {\n" +
+    "        updateUserProfile(ref);\n" +
+    "    }\n" +
+    "    void onAutoGuardProfileAvailable(ref).catch((error) => {\n" +
+    "        console.warn('[VRCX AutoGuard] Could not resume the room profile scan:', error);\n" +
+    "    });\n" +
+    "    return ref;",
+    "resume pending room scan after public profile is cached"
+  ]
+]);
+
 console.log("VRCX AutoGuard integration applied to " + root);
