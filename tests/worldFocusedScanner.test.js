@@ -159,3 +159,27 @@ test('profile verification errors do not mark the player scanned and can be retr
   assert.equal(scanner.getStats().scanned, 1);
   assert.equal(attempts, 2);
 });
+
+test('missing player IDs are surfaced as diagnostics instead of silently disappearing', async () => {
+  const events = [];
+  const scanner = createWorldFocusedScanner({
+    inspectProfile: async () => ({ action: 'no-match' }),
+    onEvent: event => events.push(event)
+  });
+  scanner.enterWorld({
+    currentLocation: 'wrld_missing-id:instance',
+    currentUserId: id(99),
+    players: [{ displayName: 'Roster entry without an ID' }]
+  });
+  const result = await scanner.playerJoined({ displayName: 'Join event without an ID' });
+  assert.equal(result.reason, 'missing-or-invalid-user-id');
+  assert.ok(events.some(event =>
+    event.action === 'roster-player-skipped' &&
+    event.displayName === 'Roster entry without an ID'
+  ));
+  assert.ok(events.some(event =>
+    event.action === 'player-join-skipped' &&
+    event.displayName === 'Join event without an ID'
+  ));
+  assert.equal(scanner.getStats().present, 0);
+});
