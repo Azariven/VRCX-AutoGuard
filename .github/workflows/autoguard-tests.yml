@@ -24,12 +24,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: vrcx-team/VRCX
-          ref: e819c4e4ee13218393fcf8263e7745971dfc9821
+          ref: e878bba870bc8aeee5bed532bb9dd95334fb4dea
           path: vrcx-source
       - name: Copy AutoGuard modules and validate integration
         run: |
           mkdir -p vrcx-source/src/autoguard
-          cp src/autoguard/core.js src/autoguard/accountRiskAssessment.js src/autoguard/profileThreatGuard.js src/autoguard/dashboardStore.js src/autoguard/worldFocusedScanner.js src/autoguard/roomRuntime.js src/autoguard/vrcxRoomRuntime.js src/autoguard/friendReviewPolicy.js src/autoguard/friendReviewRuntime.js src/autoguard/socialSignalPolicy.js vrcx-source/src/autoguard/
+          cp src/autoguard/core.js src/autoguard/accountRiskAssessment.js src/autoguard/profileThreatGuard.js src/autoguard/dashboardStore.js src/autoguard/worldFocusedScanner.js src/autoguard/roomRuntime.js src/autoguard/vrcxRoomRuntime.js src/autoguard/vrcxStoreBridge.js src/autoguard/friendReviewPolicy.js src/autoguard/friendReviewRuntime.js src/autoguard/socialSignalPolicy.js vrcx-source/src/autoguard/
           mkdir -p vrcx-source/src/views/AutoGuard
           cp ui/AutoGuardDashboard.vue vrcx-source/src/views/AutoGuard/AutoGuard.vue
           node scripts/apply-vrcx-integration.mjs vrcx-source
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: vrcx-team/VRCX
-          ref: e819c4e4ee13218393fcf8263e7745971dfc9821
+          ref: e878bba870bc8aeee5bed532bb9dd95334fb4dea
           path: vrcx-source
       - name: Copy AutoGuard modules and apply integration
         shell: pwsh
@@ -83,7 +83,7 @@ jobs:
           git -C vrcx-source config core.autocrlf false
           git -C vrcx-source reset --hard HEAD
           New-Item -ItemType Directory -Force vrcx-source/src/autoguard | Out-Null
-          Copy-Item src/autoguard/core.js, src/autoguard/accountRiskAssessment.js, src/autoguard/profileThreatGuard.js, src/autoguard/dashboardStore.js, src/autoguard/worldFocusedScanner.js, src/autoguard/roomRuntime.js, src/autoguard/vrcxRoomRuntime.js, src/autoguard/friendReviewPolicy.js, src/autoguard/friendReviewRuntime.js, src/autoguard/socialSignalPolicy.js -Destination vrcx-source/src/autoguard/
+          Copy-Item src/autoguard/core.js, src/autoguard/accountRiskAssessment.js, src/autoguard/profileThreatGuard.js, src/autoguard/dashboardStore.js, src/autoguard/worldFocusedScanner.js, src/autoguard/roomRuntime.js, src/autoguard/vrcxRoomRuntime.js, src/autoguard/vrcxStoreBridge.js, src/autoguard/friendReviewPolicy.js, src/autoguard/friendReviewRuntime.js, src/autoguard/socialSignalPolicy.js -Destination vrcx-source/src/autoguard/
           New-Item -ItemType Directory -Force vrcx-source/src/views/AutoGuard | Out-Null
           Copy-Item ui/AutoGuardDashboard.vue -Destination vrcx-source/src/views/AutoGuard/AutoGuard.vue
           node scripts/apply-vrcx-integration.mjs vrcx-source
@@ -122,14 +122,14 @@ jobs:
           if-no-files-found: error
 
   publish-release:
-    if: "github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: publish Build 92')"
+    if: "github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: publish Build 93')"
     needs: [unit-tests, vrcx-integration, vrcx-windows-app]
     runs-on: windows-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: preview-2026.11.30-build92
+      RELEASE_TAG: preview-2026.12.01-build93
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -156,7 +156,7 @@ jobs:
           }
 
           $guide = @"
-          # VRCX AutoGuard Preview Build 92
+          # VRCX AutoGuard Preview Build 93
 
           ## 繁體中文
 
@@ -180,13 +180,13 @@ jobs:
           4. 開啟 Security Center，進入房間後查看「目前房間掃描狀態」與最近活動紀錄。
 
           ### 驗證範圍
-          此版本通過 AutoGuard 單元測試、VRCX commit e819c4e4ee13218393fcf8263e7745971dfc9821 整合套用、與未修改上游版本的型別檢查差異比對、VRCX 前端建置，以及 Windows x64 Electron 安裝包建置。CI 通過不等於已在使用者的 VRChat 工作階段完成現場驗證。
+          此版本通過 AutoGuard 單元測試、VRCX commit e878bba870bc8aeee5bed532bb9dd95334fb4dea 整合套用、與未修改上游版本的型別檢查差異比對、VRCX 前端建置，以及 Windows x64 Electron 安裝包建置。CI 通過不等於已在使用者的 VRChat 工作階段完成現場驗證。
 
           ### 版本資訊
-          - 日期：2026-11-30
+          - 日期：2026-12-01
           - 平台：Windows x64
           - AutoGuard 原始碼 commit：$env:GITHUB_SHA
-          - 上游 VRCX commit：e819c4e4ee13218393fcf8263e7745971dfc9821
+          - 上游 VRCX commit：e878bba870bc8aeee5bed532bb9dd95334fb4dea
 
           ---
 
@@ -212,28 +212,28 @@ jobs:
           4. Open Security Center, enter a room, and review the live room scanning status and activity history.
 
           ### Validation scope
-          This build passed AutoGuard unit tests, integration application against VRCX commit e819c4e4ee13218393fcf8263e7745971dfc9821, type-diagnostic comparison against unmodified upstream VRCX, renderer build, and Windows x64 Electron installer build. CI success does not constitute live testing in the user's VRChat session.
+          This build passed AutoGuard unit tests, integration application against VRCX commit e878bba870bc8aeee5bed532bb9dd95334fb4dea, type-diagnostic comparison against unmodified upstream VRCX, renderer build, and Windows x64 Electron installer build. CI success does not constitute live testing in the user's VRChat session.
 
           ### Build information
-          - Date: 2026-11-30
+          - Date: 2026-12-01
           - Platform: Windows x64
           - AutoGuard source commit: $env:GITHUB_SHA
-          - Upstream VRCX commit: e819c4e4ee13218393fcf8263e7745971dfc9821
+          - Upstream VRCX commit: e878bba870bc8aeee5bed532bb9dd95334fb4dea
           "@
           Set-Content -Path "release-assets/README-Install.md" -Value $guide -Encoding utf8
 
           $notes = @"
-          # VRCX AutoGuard Preview Build 92
+          # VRCX AutoGuard Preview Build 93
 
           ## 繁體中文
-          本版修正房間掃描事件鏈：VRCX 的房間切換、玩家進出及公開個人檔案快取事件現在會更新 AutoGuard 掃描器。防護中心加入追蹤玩家、已掃描、等待個人檔案及處理中數量。同房間重複同步名單不會重設計數；缺少有效 User ID 的事件會顯示略過原因。可疑 Bio／Bio Link 命中必須重新取得公開個人檔案再次確認；失敗或第二次未命中不會封鎖。白名單仍會掃描，只有啟用防護且關閉預覽模式時，已確認命中才可覆蓋白名單。預覽模式預設開啟。
+          本版改用 VRCX 即時狀態橋接：訂閱 locationStore、目前使用者 presence 與房間玩家名單的反應式更新，並保留 Game Log 房間／玩家事件作為即時補充。VRCX 房間切換或名單變動會自動同步到掃描器。防護中心加入追蹤玩家、已掃描、等待個人檔案及處理中數量。同房間重複同步名單不會重設計數；缺少有效 User ID 的事件會顯示略過原因。可疑 Bio／Bio Link 命中必須重新取得公開個人檔案再次確認；失敗或第二次未命中不會封鎖。白名單仍會掃描，只有啟用防護且關閉預覽模式時，已確認命中才可覆蓋白名單。預覽模式預設開啟。
 
-          此版本以 VRCX commit e819c4e4ee13218393fcf8263e7745971dfc9821 為整合基線。CI 通過涵蓋 AutoGuard 測試、整合套用、上游差異型別檢查、renderer build 與 Windows x64 installer build；仍需使用者在實際 VRCX／VRChat 工作階段確認事件有正常抵達。
+          此版本以 VRCX commit e878bba870bc8aeee5bed532bb9dd95334fb4dea 為整合基線。CI 包含 AutoGuard 測試、VRCX 整合套用、上游差異型別檢查、renderer build 與 Windows x64 installer build。仍需在實際 VRCX／VRChat 工作階段確認房間狀態與玩家名單同步。
 
           ## English
-          This build fixes the room-scanning event path: VRCX room transitions, player join/leave events, and applied public-profile events now update the AutoGuard scanner. The dashboard reports tracked players, scanned players, pending profiles, and in-flight scans. Repeated roster syncs in the same room preserve scan state; invalid or missing player IDs are explicitly logged. A suspicious Bio/Bio Link match requires a fresh second public-profile fetch; a failed fetch or an unconfirmed match never triggers a block. Whitelisted users are still scanned; a confirmed match overrides the whitelist only when protection is enabled and Preview Only is off. Preview Only is enabled by default.
+          This build adds a live VRCX state bridge: it subscribes to reactive locationStore, current-user presence, and room-roster updates, while retaining Game Log room/player events as a low-latency secondary path. VRCX room transitions and roster changes are synchronized into the scanner automatically. The dashboard reports tracked players, scanned players, pending profiles, and in-flight scans. Repeated roster syncs in the same room preserve scan state; invalid or missing player IDs are explicitly logged. A suspicious Bio/Bio Link match requires a fresh second public-profile fetch; a failed fetch or an unconfirmed match never triggers a block. Whitelisted users are still scanned; a confirmed match overrides the whitelist only when protection is enabled and Preview Only is off. Preview Only is enabled by default.
 
-          Built against VRCX commit e819c4e4ee13218393fcf8263e7745971dfc9821. CI covers AutoGuard tests, integration application, upstream type-diagnostic comparison, renderer build, and Windows x64 installer build. The release still requires in-client confirmation in a real VRCX/VRChat session.
+          Built against VRCX commit e878bba870bc8aeee5bed532bb9dd95334fb4dea. CI covers AutoGuard tests, VRCX integration, upstream type-diagnostic comparison, renderer build, and Windows x64 installer build. Real VRCX/VRChat room and roster synchronization still requires in-client confirmation.
           "@
           Set-Content -Path "release-assets/RELEASE-NOTES.md" -Value $notes -Encoding utf8
 
@@ -273,7 +273,7 @@ jobs:
           )
           $ghArgs = @("release", "create", $env:RELEASE_TAG) + $releaseAssets + @(
             "--target", $env:GITHUB_SHA,
-            "--title", "VRCX AutoGuard Preview Build 92",
+            "--title", "VRCX AutoGuard Preview Build 93",
             "--notes-file", "release-assets/RELEASE-NOTES.md",
             "--prerelease"
           )
