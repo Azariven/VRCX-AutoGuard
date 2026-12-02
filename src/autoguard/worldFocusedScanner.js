@@ -152,18 +152,21 @@ export function createWorldFocusedScanner({
       emit({ action: 'roster-player-removed', userId: id, reason: 'authoritative-vrcx-roster-snapshot' });
     }
 
+    const newlyPresent = [];
     for (const [id, player] of snapshot) {
       if (present.has(id)) {
         present.set(id, { ...present.get(id), ...player, userId: id });
         continue;
       }
-      present.set(id, { ...player, userId: id, joinedAt: player.joinedAt || Date.now() });
+      newlyPresent.push({ ...player, userId: id });
       added++;
     }
 
-    const result = await scanInitialRoster();
+    // Recover missed joins without rescanning everyone already present.
+    const results = [];
+    for (const player of newlyPresent) results.push(await playerJoined(player));
     emit({ action: 'roster-synced', added, playerCount: present.size });
-    return { ...result, added, playerCount: present.size };
+    return { action: 'roster-synced', count: results.length, results, added, playerCount: present.size };
   }
 
   function trim(now) {
