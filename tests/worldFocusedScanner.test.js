@@ -208,3 +208,32 @@ test('same-room VRCX roster snapshots remove occupants no longer present', async
     event.reason === 'authoritative-vrcx-roster-snapshot'
   ));
 });
+
+
+test('formal whitelist players are excluded from room roster and join scanning', async () => {
+  const first = userId(70);
+  const trusted = userId(71);
+  const calls = [];
+  const events = [];
+  const scanner = createWorldFocusedScanner({
+    inspectProfile: async profile => { calls.push(profile.id); return { action: 'no-match' }; },
+    getProfile: id => ({ id, bio: '' }),
+    getWhitelist: () => [trusted],
+    onEvent: event => events.push(event)
+  });
+
+  scanner.enterWorld({
+    currentLocation: 'wrld_whitelist:instance',
+    currentUserId: userId(99),
+    players: [{ userId: first }, { userId: trusted }]
+  });
+  assert.equal(scanner.getStats().present, 1);
+  await scanner.scanInitialRoster();
+  assert.deepEqual(calls, [first]);
+
+  const joined = await scanner.playerJoined({ userId: trusted, displayName: 'Trusted' });
+  assert.equal(joined.action, 'whitelisted');
+  assert.equal(scanner.getStats().present, 1);
+  assert.deepEqual(calls, [first]);
+  assert.ok(events.some(event => event.action === 'whitelisted-skipped' && event.userId === trusted));
+});
