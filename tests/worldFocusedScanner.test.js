@@ -311,3 +311,37 @@ test('a player re-entering the same room gets a new scan generation', async () =
   assert.equal(scanner.getStats().scanned, 1);
   assert.equal(scanner.getStats().present, 1);
 });
+
+
+test('a stale failed scan cannot overwrite the retry for a re-entered player', async () => {
+  const target = id(90);
+  let profile = { id: target, bio: '' };
+  let rejectOldScan;
+  let calls = 0;
+  const scanner = createWorldFocusedScanner({
+    getProfile: () => profile,
+    inspectProfile: async () => {
+      calls++;
+      if (calls === 1) {
+        return new Promise((_resolve, reject) => { rejectOldScan = reject; });
+      }
+      return { action: 'no-match' };
+    }
+  });
+  scanner.enterWorld({ currentLocation: 'wrld_retry_reentry:instance', currentUserId: id(99) });
+
+  const oldScan = scanner.playerJoined({ userId: target, timestamp: 1000 });
+  await Promise.resolve();
+  await scanner.playerLeft(target, 1100);
+  profile = null;
+  const newJoin = await scanner.playerJoined({ userId: target, timestamp: 1200 });
+  assert.equal(newJoin.action, 'awaiting-profile');
+
+  rejectOldScan(new Error('old scan failed after re-entry'));
+  await oldScan;
+  profile = { id: target, bio: '' };
+  const retried = await scanner.profileAvailable(target);
+  assert.equal(retried.action, 'no-match');
+  assert.equal(calls, 2);
+  assert.equal(scanner.getStats().scanned, 1);
+});
