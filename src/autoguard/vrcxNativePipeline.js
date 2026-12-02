@@ -39,15 +39,16 @@ export function createVrcxNativePipeline({
 
   function roomCommitted(location, players = []) {
     if (disposed) return Promise.resolve({ action: 'disposed' });
-    // A fresh committed room snapshot is the authoritative resume signal after Game Log re-enablement.
-    pausedReason = '';
-    activeLocation = String(location || '');
+    // Only a non-empty committed room snapshot resumes the pipeline after Game Log re-enablement.
+    const nextLocation = String(location || '');
+    if (nextLocation) pausedReason = '';
+    activeLocation = nextLocation;
     const roster = Array.isArray(players) ? players : [];
     status(
-      activeLocation ? 'connected' : 'waiting',
-      activeLocation
+      pausedReason ? 'paused' : activeLocation ? 'connected' : 'waiting',
+      pausedReason || (activeLocation
         ? '已接收 VRCX 房間狀態與已整理的玩家名單'
-        : 'VRCX 目前沒有作用中的房間'
+        : 'VRCX 目前沒有作用中的房間')
     );
     return dispatch('room-committed', onRoomCommitted, activeLocation, roster);
   }
