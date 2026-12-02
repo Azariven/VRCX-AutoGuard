@@ -26,7 +26,22 @@ export function resolvePendingVrcxPlayerIdentity(options = {}) {
     const id = String(userId || '').trim(), name = String(displayName || '').trim(), room = String(location || '').trim();
     if (!id || !name || !room || !(playerList instanceof Map)) return null;
     const existing = playerList.get(id);
-    if (existing) return existing;
+    if (existing) {
+        // If VRCX already re-keyed this exact join through another native path,
+        // retire only its matching queued record so it cannot contaminate a later same-name join.
+        prunePending();
+        const existingJoinTime = Number(existing.joinTime);
+        const exactPending = pendingIdentities.filter(item =>
+            item.location === room &&
+            item.displayName === name &&
+            Number.isFinite(existingJoinTime) &&
+            item.joinTime === existingJoinTime
+        );
+        if (exactPending.length === 1) {
+            pendingIdentities.splice(pendingIdentities.indexOf(exactPending[0]), 1);
+        }
+        return existing;
+    }
     prunePending();
     const matches = pendingIdentities.filter((item) => item.location === room && item.displayName === name);
     let resolved;
