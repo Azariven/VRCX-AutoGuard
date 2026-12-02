@@ -18,3 +18,12 @@ test('automatic blocking is opt-in and approved friends never become due', () =>
   assert.equal(getFriendReviewState({ timestamp: addedAt }, now,
     { ...FRIEND_REVIEW_DEFAULTS, autoBlockEnabled: true }).due, true);
 });
+
+
+test('formal whitelist exempts a user from friend-review enforcement', async () => {
+  const { isFriendReviewWhitelisted } = await import('../src/autoguard/friendReviewPolicy.js');
+  const trusted = 'usr_12345678-1234-1234-1234-123456789abc';
+  assert.equal(isFriendReviewWhitelisted(trusted, [trusted]), true);
+  assert.equal(isFriendReviewWhitelisted(trusted.toUpperCase(), [trusted]), true);
+  assert.equal(isFriendReviewWhitelisted(trusted, []), false);
+});
