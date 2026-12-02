@@ -54,3 +54,24 @@ export function getPendingVrcxPlayerIdentityCount() {
     prunePending();
     return pendingIdentities.length;
 }
+
+/**
+ * Remove one unresolved join only when its room, display name, and join timestamp
+ * identify exactly one queued record. Ambiguous names are deliberately retained.
+ * @param {any} options
+ */
+export function forgetPendingVrcxPlayerIdentity(options = {}) {
+    const displayName = String(options.displayName || '').trim();
+    const location = String(options.location || '').trim();
+    const joinTime = Number(options.joinTime);
+    if (!displayName || !location || !Number.isFinite(joinTime)) return false;
+    prunePending();
+    const matches = pendingIdentities.filter(item =>
+        item.location === location &&
+        item.displayName === displayName &&
+        item.joinTime === joinTime
+    );
+    if (matches.length !== 1) return false;
+    pendingIdentities.splice(pendingIdentities.indexOf(matches[0]), 1);
+    return true;
+}
