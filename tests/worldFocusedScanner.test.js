@@ -239,3 +239,27 @@ test('formal whitelist players are excluded from room roster and join scanning',
   assert.deepEqual(calls, [first]);
   assert.ok(events.some(event => event.action === 'whitelisted-skipped' && event.userId === trusted));
 });
+
+
+test('same-room roster reconciliation immediately scans each newly discovered member only', async () => {
+  const calls = [];
+  const first = id(31), newcomerA = id(32), newcomerB = id(33);
+  const scanner = createWorldFocusedScanner({
+    getProfile: userId => ({ id: userId, bio: '' }),
+    inspectProfile: async profile => { calls.push(profile.id); return { action: 'no-match' }; }
+  });
+  scanner.enterWorld({
+    currentLocation: 'wrld_live_roster:instance',
+    currentUserId: id(99),
+    players: [{ userId: first }]
+  });
+  await scanner.scanInitialRoster();
+  const result = await scanner.syncRoster([
+    { userId: first },
+    { userId: newcomerA },
+    { userId: newcomerB }
+  ]);
+  assert.equal(result.added, 2);
+  assert.deepEqual(calls, [first, newcomerA, newcomerB]);
+  assert.equal(scanner.getStats().scanned, 3);
+});
