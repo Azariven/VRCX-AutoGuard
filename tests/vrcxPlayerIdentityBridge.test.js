@@ -91,3 +91,21 @@ test('retires a queued identity when VRCX has already committed the same join wi
     assert.equal(result, player);
     assert.equal(getPendingVrcxPlayerIdentityCount(), before);
 });
+
+
+test('cleans an already-resolved join using VRCX roster name even if the profile name changed', () => {
+    const room = 'wrld_test:renamed';
+    const playerId = 'usr_88888888-8888-8888-8888-888888888888';
+    const player = { userId: playerId, displayName: 'OldName', joinTime: 800 };
+    const playerList = new Map([[playerId, player]]);
+    const before = getPendingVrcxPlayerIdentityCount();
+    rememberPendingVrcxPlayerIdentity({ displayName: 'OldName', location: room, joinTime: 800 });
+    const result = resolvePendingVrcxPlayerIdentity({
+        playerList,
+        location: room,
+        userId: playerId,
+        displayName: 'NewName'
+    });
+    assert.equal(result, player);
+    assert.equal(getPendingVrcxPlayerIdentityCount(), before);
+});
