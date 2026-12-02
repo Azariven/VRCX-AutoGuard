@@ -166,7 +166,7 @@ export function createWorldFocusedScanner({
     const results = [];
     for (const player of newlyPresent) results.push(await playerJoined(player));
     emit({ action: 'roster-synced', added, playerCount: present.size });
-    return { action: 'roster-synced', count: results.length, results, added, playerCount: present.size };
+    return { action: 'roster-scanned', count: results.length, results, added, playerCount: present.size };
   }
 
   function trim(now) {
