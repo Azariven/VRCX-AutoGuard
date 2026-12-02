@@ -237,7 +237,8 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "import * as workerTimers from 'worker-timers';",
     "import * as workerTimers from 'worker-timers';\n" +
     "import { onAutoGuardVrcxRoomCommitted, onAutoGuardVrcxPlayerCommitted, onAutoGuardVrcxPlayerRemoved, setAutoGuardVrcxPipelinePaused } from '../autoguard/vrcxRoomRuntime.js';\n" +
-    "import { setAutoGuardPipelineStatus } from '../autoguard/dashboardStore.js';",
+    "import { setAutoGuardPipelineStatus } from '../autoguard/dashboardStore.js';\n" +
+    "import { rememberPendingVrcxPlayerIdentity } from '../autoguard/vrcxPlayerIdentityBridge.js';",
     "attach AutoGuard to VRCX game-log coordinator"
   ],
   [
@@ -307,6 +308,13 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
   ],
   [
     "            locationStore.lastLocation.playerList.set(userId, userMap);",
+    "            if (!userId && gameLog.displayName) {\n" +
+    "                rememberPendingVrcxPlayerIdentity({\n" +
+    "                    displayName: gameLog.displayName,\n" +
+    "                    location: locationStore.lastLocation.location,\n" +
+    "                    joinTime\n" +
+    "                });\n" +
+    "            }\n" +
     "            locationStore.lastLocation.playerList.set(userId, userMap);\n" +
     "            // Reconcile the full canonical VRCX room roster after every join.\n" +
     "            // This also recovers if the first room-transition event arrived late.\n" +
@@ -367,7 +375,7 @@ await patchFile("src/coordinators/userCoordinator.js", [
   [
     "import { onAutoGuardVrcxProfileCached } from '../autoguard/vrcxRoomRuntime.js';",
     "import { onAutoGuardVrcxProfileCached, onAutoGuardVrcxPlayerCommitted } from '../autoguard/vrcxRoomRuntime.js';\n" +
-    "import { resolvePendingVrcxPlayerIdentity } from '../autoguard/vrcxPlayerIdentityBridge.js';",
+    "import { rememberPendingVrcxPlayerIdentity, resolvePendingVrcxPlayerIdentity } from '../autoguard/vrcxPlayerIdentityBridge.js';",
     "connect late VRCX user identity resolution"
   ],
   [
@@ -377,6 +385,7 @@ await patchFile("src/coordinators/userCoordinator.js", [
     "    resolvePendingVrcxPlayerIdentity({\n" +
     "        playerList: locationStore.lastLocation.playerList,\n" +
     "        friendList: locationStore.lastLocation.friendList,\n" +
+    "        location: locationStore.lastLocation.location,\n" +
     "        userId: ref.id,\n" +
     "        displayName: ref.displayName,\n" +
     "        isFriend: friendStore.friends.has(ref.id)\n" +
