@@ -374,7 +374,8 @@ await patchFile("src/coordinators/locationCoordinator.js", [
   [
     "import { useVrStore } from '../stores/vr';",
     "import { useVrStore } from '../stores/vr';\n" +
-    "import { onAutoGuardVrcxRoomCommitted } from '../autoguard/vrcxRoomRuntime.js';",
+    "import { onAutoGuardVrcxRoomCommitted } from '../autoguard/vrcxRoomRuntime.js';\n" +
+    "import { clearPendingVrcxPlayerIdentities } from '../autoguard/vrcxPlayerIdentityBridge.js';",
     "connect VRCX room-reset coordinator to AutoGuard"
   ],
   [
@@ -393,6 +394,7 @@ await patchFile("src/coordinators/locationCoordinator.js", [
     "        friendList: new Map()\n" +
     "    });\n" +
     "    // VRCX has committed the leave/travel reset to its canonical location store.\n" +
+    "    clearPendingVrcxPlayerIdentities();\n" +
     "    void onAutoGuardVrcxRoomCommitted('', []);",
     "clear AutoGuard when VRCX commits room reset"
   ]
