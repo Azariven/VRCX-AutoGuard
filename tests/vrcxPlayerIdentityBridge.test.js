@@ -1,54 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolvePendingVrcxPlayerIdentity } from '../src/autoguard/vrcxPlayerIdentityBridge.js';
+import { getPendingVrcxPlayerIdentityCount, rememberPendingVrcxPlayerIdentity, resolvePendingVrcxPlayerIdentity } from '../src/autoguard/vrcxPlayerIdentityBridge.js';
 
-test('rekeys one exact unresolved VRCX room row after applyUser resolves its ID', () => {
-    const playerList = new Map([['', { userId: '', displayName: 'Newcomer', joinTime: 1234 }]]);
-    const friendList = new Map();
-    const resolved = resolvePendingVrcxPlayerIdentity({
-        playerList, friendList,
-        userId: 'usr_11111111-1111-1111-1111-111111111111',
-        displayName: 'Newcomer'
-    });
-    assert.equal(playerList.has(''), false);
-    assert.equal(playerList.get(resolved.userId), resolved);
-    assert.equal(resolved.joinTime, 1234);
+test('recovers an exact unresolved VRCX player after applyUser resolves its ID', () => {
+    const room = 'wrld_test:123', playerList = new Map([['', { userId: '', displayName: 'Newcomer', joinTime: 1234 }]]), friendList = new Map();
+    rememberPendingVrcxPlayerIdentity({ displayName: 'Newcomer', location: room, joinTime: 1234 });
+    const resolved = resolvePendingVrcxPlayerIdentity({ playerList, friendList, location: room, userId: 'usr_11111111-1111-1111-1111-111111111111', displayName: 'Newcomer' });
+    assert.equal(playerList.has(''), false); assert.equal(playerList.get(resolved.userId), resolved); assert.equal(resolved.joinTime, 1234);
 });
-
-test('does not guess when multiple unresolved rows share the same display name', () => {
-    const playerList = new Map([
-        ['pending-a', { userId: '', displayName: 'SameName' }],
-        ['pending-b', { userId: '', displayName: 'SameName' }]
-    ]);
-    const result = resolvePendingVrcxPlayerIdentity({
-        playerList, friendList: new Map(),
-        userId: 'usr_22222222-2222-2222-2222-222222222222',
-        displayName: 'SameName'
-    });
-    assert.equal(result, null);
-    assert.equal(playerList.size, 2);
+test('retains multiple unresolved joins even when VRCX empty-key row is overwritten', () => {
+    const room = 'wrld_test:multi', playerList = new Map();
+    rememberPendingVrcxPlayerIdentity({ displayName: 'First', location: room, joinTime: 100 }); playerList.set('', { userId: '', displayName: 'First', joinTime: 100 });
+    rememberPendingVrcxPlayerIdentity({ displayName: 'Second', location: room, joinTime: 200 }); playerList.set('', { userId: '', displayName: 'Second', joinTime: 200 });
+    const first = resolvePendingVrcxPlayerIdentity({ playerList, location: room, userId: 'usr_11111111-1111-1111-1111-111111111111', displayName: 'First' });
+    const second = resolvePendingVrcxPlayerIdentity({ playerList, location: room, userId: 'usr_22222222-2222-2222-2222-222222222222', displayName: 'Second' });
+    assert.equal(first.joinTime, 100); assert.equal(second.joinTime, 200); assert.equal(playerList.get(first.userId), first); assert.equal(playerList.get(second.userId), second);
 });
-
-test('does not match a different display name or an invalid identity', () => {
-    const playerList = new Map([['', { userId: '', displayName: 'OtherName' }]]);
-    assert.equal(resolvePendingVrcxPlayerIdentity({
-        playerList, userId: 'usr_33333333-3333-3333-3333-333333333333',
-        displayName: 'Newcomer'
-    }), null);
-    assert.equal(resolvePendingVrcxPlayerIdentity({
-        playerList, userId: '', displayName: 'OtherName'
-    }), null);
+test('does not guess when multiple unresolved joins share the same display name', () => {
+    const room = 'wrld_test:ambiguous', playerList = new Map();
+    rememberPendingVrcxPlayerIdentity({ displayName: 'SameName', location: room, joinTime: 100 }); rememberPendingVrcxPlayerIdentity({ displayName: 'SameName', location: room, joinTime: 200 });
+    assert.equal(resolvePendingVrcxPlayerIdentity({ playerList, location: room, userId: 'usr_33333333-3333-3333-3333-333333333333', displayName: 'SameName' }), null);
+    assert.equal(playerList.size, 0);
 });
-
-test('preserves friend roster membership when resolving a pending friend', () => {
-    const playerList = new Map([['', { userId: '', displayName: 'Friend', joinTime: 99 }]]);
-    const friendList = new Map([['', { userId: '', displayName: 'Friend', joinTime: 99 }]]);
-    const resolved = resolvePendingVrcxPlayerIdentity({
-        playerList, friendList,
-        userId: 'usr_44444444-4444-4444-4444-444444444444',
-        displayName: 'Friend',
-        isFriend: true
-    });
-    assert.equal(friendList.get(resolved.userId), resolved);
-    assert.equal(friendList.has(''), false);
+test('does not match another room, a different name, or an invalid identity', () => {
+    const room = 'wrld_test:scope', playerList = new Map([['', { userId: '', displayName: 'OtherName' }]]);
+    rememberPendingVrcxPlayerIdentity({ displayName: 'Newcomer', location: room, joinTime: 100 });
+    assert.equal(resolvePendingVrcxPlayerIdentity({ playerList, location: 'wrld_test:other', userId: 'usr_44444444-4444-4444-4444-444444444444', displayName: 'Newcomer' }), null);
+    assert.equal(resolvePendingVrcxPlayerIdentity({ playerList, location: room, userId: 'usr_55555555-5555-5555-5555-555555555555', displayName: 'OtherName' }), null);
+    assert.equal(resolvePendingVrcxPlayerIdentity({ playerList, location: room, userId: '', displayName: 'Newcomer' }), null);
+});
+test('preserves friend roster membership after resolving a pending friend', () => {
+    const room = 'wrld_test:friend', playerList = new Map([['', { userId: '', displayName: 'Friend', joinTime: 99 }]]), friendList = new Map([['', { userId: '', displayName: 'Friend', joinTime: 99 }]]);
+    rememberPendingVrcxPlayerIdentity({ displayName: 'Friend', location: room, joinTime: 99 });
+    const resolved = resolvePendingVrcxPlayerIdentity({ playerList, friendList, location: room, userId: 'usr_66666666-6666-6666-6666-666666666666', displayName: 'Friend', isFriend: true });
+    assert.equal(friendList.get(resolved.userId), resolved); assert.equal(friendList.has(''), false);
+});
+test('exposes the number of retained unresolved joins', () => {
+    const before = getPendingVrcxPlayerIdentityCount();
+    rememberPendingVrcxPlayerIdentity({ displayName: 'Queued', location: 'wrld_test:queue', joinTime: 1 });
+    assert.equal(getPendingVrcxPlayerIdentityCount(), before + 1);
 });
