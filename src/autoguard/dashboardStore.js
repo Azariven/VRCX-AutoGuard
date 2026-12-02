@@ -2,6 +2,7 @@
 import { reactive, readonly } from 'vue';
 import configRepository from '../services/config.js';
 import { FRIEND_REVIEW_DEFAULTS, getFriendReviewState } from './friendReviewPolicy.js';
+import { normalizeWhitelistEntries, parseWhitelistImport, serializeWhitelist } from './whitelistTools.js';
 
 const CONFIG_KEY = 'VRCX_autoGuardConfig';
 const state = reactive({
@@ -31,7 +32,7 @@ const state = reactive({
 });
 
 function snapshot() {
-  return { enabled: state.enabled, previewOnly: state.previewOnly, rules: { ...state.rules }, whitelist: [...state.whitelist], pendingFriends: [...state.pendingFriends], friendReviewSettings: { ...state.friendReviewSettings } };
+  return { enabled: state.enabled, previewOnly: state.previewOnly, rules: { ...state.rules }, whitelist: [...state.whitelist], pendingApprovals: [...state.pendingApprovals], pendingFriends: [...state.pendingFriends], friendReviewSettings: { ...state.friendReviewSettings } };
 }
 export async function initAutoGuardStore() {
   if (state.initialized) return;
@@ -44,7 +45,8 @@ export async function initAutoGuardStore() {
       for (const domain of Object.keys(state.rules)) {
         if (typeof saved.rules?.[domain] === 'boolean') state.rules[domain] = saved.rules[domain];
       }
-      if (Array.isArray(saved.whitelist)) state.whitelist = [...new Set(saved.whitelist.filter(x => typeof x === 'string'))];
+      if (Array.isArray(saved.whitelist)) state.whitelist = normalizeWhitelistEntries(saved.whitelist);
+      if (Array.isArray(saved.pendingApprovals)) state.pendingApprovals = saved.pendingApprovals.filter(x => x && typeof x.userId === 'string');
       if (Array.isArray(saved.pendingFriends)) state.pendingFriends = saved.pendingFriends.filter(x => x && typeof x.userId === 'string');
       if (saved.friendReviewSettings && typeof saved.friendReviewSettings === 'object') {
         state.friendReviewSettings = { ...FRIEND_REVIEW_DEFAULTS, ...saved.friendReviewSettings,
@@ -65,8 +67,8 @@ export async function setAutoGuardRule(domain, value) {
   state.rules[domain] = Boolean(value); await persist();
 }
 export async function addAutoGuardWhitelist(userId) {
-  const id = String(userId || '').trim();
-  if (!/^usr_[0-9a-f-]{36}$/i.test(id)) return false;
+  const id = normalizeWhitelistEntries([userId])[0] || '';
+  if (!id) return false;
   if (!state.whitelist.includes(id)) state.whitelist.push(id);
   state.pendingApprovals = state.pendingApprovals.filter(x => x.userId !== id);
   state.pendingFriends = state.pendingFriends.filter(x => x.userId !== id);
@@ -76,6 +78,17 @@ export async function removeAutoGuardWhitelist(userId) {
   state.whitelist = state.whitelist.filter(id => id !== userId); await persist();
 }
 export function getAutoGuardWhitelist() { return [...state.whitelist]; }
+export async function importAutoGuardWhitelistJson(raw) {
+  const incoming = parseWhitelistImport(raw);
+  const existing = new Set(state.whitelist);
+  const additions = incoming.filter(id => !existing.has(id));
+  state.whitelist = [...state.whitelist, ...additions];
+  await persist();
+  return { imported: additions.length, total: state.whitelist.length };
+}
+export function exportAutoGuardWhitelistJson() {
+  return serializeWhitelist(state.whitelist);
+}
 export function recordAutoGuardPendingFriend(friend = {}) {
   const userId = String(friend.userId || '').trim();
   if (!/^usr_[0-9a-f-]{36}$/i.test(userId) || state.whitelist.includes(userId)) return;
@@ -154,6 +167,8 @@ export function recordAutoGuardEvent(entry = {}) {
       !state.whitelist.includes(event.userId) &&
       !state.pendingApprovals.some(x => x.userId === event.userId)) {
     state.pendingApprovals.unshift({ userId: event.userId, displayName: event.displayName || '', timestamp: event.timestamp });
+    if (state.pendingApprovals.length > 200) state.pendingApprovals.length = 200;
+    void persist();
   }
 }
 export function useAutoGuardDashboardState() { return readonly(state); }
