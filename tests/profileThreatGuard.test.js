@@ -115,3 +115,76 @@ test("whitelisting during second-pass confirmation prevents enforcement", async 
   assert.equal(result.reason, "whitelist-exempt-after-confirmation");
   assert.equal(blocks, 0);
 });
+
+
+test("does not enforce a confirmed match after the player leaves during confirmation", async () => {
+  let current = true;
+  let blocks = 0;
+  const guard = createProfileThreatGuard({
+    sendBlock: async () => { blocks++; },
+    isEnabled: () => true,
+    isPreviewOnly: () => false,
+    confirmProfile: async userId => {
+      current = false;
+      return { id: userId, bio: "hexed.cc" };
+    }
+  });
+  const result = await guard.inspect(
+    { id, displayName: "leaver", bio: "hexed.cc" },
+    "",
+    { isCurrent: () => current }
+  );
+  assert.equal(result.action, "stale-session");
+  assert.equal(blocks, 0);
+});
+
+test("rechecks room eligibility when a moderation task reaches the queue", async () => {
+  const secondId = "usr_22345678-1234-1234-1234-123456789abc";
+  const blockCalls = [];
+  let releaseFirst;
+  let signalFirstStarted;
+  const firstStarted = new Promise(resolve => { signalFirstStarted = resolve; });
+  let finishSecondConfirmation;
+  let signalSecondConfirmation;
+  const secondConfirmationStarted = new Promise(resolve => { signalSecondConfirmation = resolve; });
+  let secondCurrent = true;
+
+  const guard = createProfileThreatGuard({
+    sendBlock: async userId => {
+      blockCalls.push(userId);
+      if (userId === id) {
+        signalFirstStarted();
+        return new Promise(resolve => { releaseFirst = resolve; });
+      }
+      return { ok: true };
+    },
+    isEnabled: () => true,
+    isPreviewOnly: () => false,
+    confirmProfile: async userId => {
+      if (userId === secondId) {
+        signalSecondConfirmation();
+        return new Promise(resolve => { finishSecondConfirmation = resolve; });
+      }
+      return { id: userId, bio: "hexed.cc" };
+    }
+  });
+
+  const firstTask = guard.inspect({ id, bio: "hexed.cc" });
+  await firstStarted;
+  const secondTask = guard.inspect(
+    { id: secondId, bio: "hexed.cc" },
+    "",
+    { isCurrent: () => secondCurrent }
+  );
+  await secondConfirmationStarted;
+  finishSecondConfirmation({ id: secondId, bio: "hexed.cc" });
+  // Let the second candidate pass the post-confirmation check and enter the queue.
+  await Promise.resolve();
+  secondCurrent = false;
+  releaseFirst({ ok: true });
+
+  const [firstResult, secondResult] = await Promise.all([firstTask, secondTask]);
+  assert.equal(firstResult.action, "blocked");
+  assert.equal(secondResult.action, "stale-session");
+  assert.deepEqual(blockCalls, [id]);
+});
