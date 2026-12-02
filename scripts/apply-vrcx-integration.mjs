@@ -332,6 +332,19 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "forward VRCX committed player joins"
   ],
   [
+    "            const ref = userStore.cachedUsers.get(userId);\n            if (!userId) {",
+    "            const ref = userStore.cachedUsers.get(userId);\n" +
+    "            // A cached VRCX User does not guarantee its Public Profile is cached.\n" +
+    "            // Request only the missing profile through VRCX's own API/cache path.\n" +
+    "            if (userId && typeof ref !== 'undefined' && !userStore.cachedProfiles.has(userId)) {\n" +
+    "                void userRequest.getPublicProfile({ userId }).catch((error) => {\n" +
+    "                    console.warn('[VRCX AutoGuard] Could not load missing room-player profile:', userId, error);\n" +
+    "                });\n" +
+    "            }\n" +
+    "            if (!userId) {",
+    "request a missing public profile for an already-cached VRCX user"
+  ],
+  [
     "        case 'player-left':\n            const ref1 = locationStore.lastLocation.playerList.get(userId);",
     "        case 'player-left':\n" +
     "            // Notify the scanner through the same VRCX leave-event path, even if its local row is already absent.\n" +
@@ -390,6 +403,13 @@ await patchFile("src/coordinators/userCoordinator.js", [
     "        displayName: ref.displayName,\n" +
     "        isFriend: friendStore.friends.has(ref.id)\n" +
     "    });\n" +
+    "    // If Photon resolved a previously ID-less room join, request its profile through VRCX.\n" +
+    "    // applyPublicProfile will populate cachedProfiles and emit the normal AutoGuard event.\n" +
+    "    if (resolvedPendingRoomPlayer && !userStore.cachedProfiles.has(ref.id)) {\n" +
+    "        void userRequest.getPublicProfile({ userId: ref.id }).catch((error) => {\n" +
+    "            console.warn('[VRCX AutoGuard] Could not load profile for resolved room player:', ref.id, error);\n" +
+    "        });\n" +
+    "    }\n" +
     "    const playerListRef = locationStore.lastLocation.playerList.get(ref.id);",
     "recover a room row after VRCX resolves its user ID"
   ],
