@@ -65,7 +65,7 @@ export function createProfileThreatGuard({
     const initialSignals = detectProfileSignals(collectProfileText(profile), getEnabledDomains());
     if (!initialSignals.length) {
       const entry = {
-        action: whitelisted ? "whitelisted" : "no-match",
+        action: "no-match",
         userId,
         displayName: String(profile?.displayName || ""),
         source
