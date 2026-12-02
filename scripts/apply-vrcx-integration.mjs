@@ -308,13 +308,12 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
   [
     "            locationStore.lastLocation.playerList.set(userId, userMap);",
     "            locationStore.lastLocation.playerList.set(userId, userMap);\n" +
-    "            // Forward the normalized player record only after VRCX has stored it.\n" +
-    "            void onAutoGuardVrcxPlayerCommitted({\n" +
-    "                userId,\n" +
-    "                displayName: gameLog.displayName || '',\n" +
-    "                location: locationStore.lastLocation.location,\n" +
-    "                timestamp: joinTime\n" +
-    "            });",
+    "            // Reconcile the full canonical VRCX room roster after every join.\n" +
+    "            // This also recovers if the first room-transition event arrived late.\n" +
+    "            void onAutoGuardVrcxRoomCommitted(\n" +
+    "                locationStore.lastLocation.location,\n" +
+    "                [...locationStore.lastLocation.playerList.values()]\n" +
+    "            );",
     "forward VRCX committed player joins"
   ],
   [
