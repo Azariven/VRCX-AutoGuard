@@ -395,7 +395,7 @@ await patchFile("src/coordinators/userCoordinator.js", [
     "    // add user ref to playerList, friendList, photonLobby, photonLobbyCurrent\n    const playerListRef = locationStore.lastLocation.playerList.get(ref.id);",
     "    // add user ref to playerList, friendList, photonLobby, photonLobbyCurrent\n" +
     "    // A Game Log join can precede VRCX identity resolution. Re-key only an exact, unique match.\n" +
-    "    resolvePendingVrcxPlayerIdentity({\n" +
+    "    const resolvedPendingRoomPlayer = resolvePendingVrcxPlayerIdentity({\n" +
     "        playerList: locationStore.lastLocation.playerList,\n" +
     "        friendList: locationStore.lastLocation.friendList,\n" +
     "        location: locationStore.lastLocation.location,\n" +
