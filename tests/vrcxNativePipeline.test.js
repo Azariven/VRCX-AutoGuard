@@ -135,7 +135,8 @@ test('paused Game Log pipeline rejects player/profile events until a room snapsh
     await pipeline.playerCommitted({ userId: 'usr_resumed' });
     await pipeline.publicProfileCached({ id: 'usr_resumed', bio: '' });
 
-    assert.equal(rooms.length, 2);
+    assert.equal(rooms.length, 3);
+    assert.equal(rooms[1].location, '');
     assert.equal(joins.length, 1);
     assert.equal(profiles.length, 1);
     assert.equal(joins[0].userId, 'usr_resumed');
