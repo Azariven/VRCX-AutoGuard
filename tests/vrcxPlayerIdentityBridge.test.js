@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forgetPendingVrcxPlayerIdentity, getPendingVrcxPlayerIdentityCount, rememberPendingVrcxPlayerIdentity, resolvePendingVrcxPlayerIdentity } from '../src/autoguard/vrcxPlayerIdentityBridge.js';
+import { clearPendingVrcxPlayerIdentities, forgetPendingVrcxPlayerIdentity, getPendingVrcxPlayerIdentityCount, rememberPendingVrcxPlayerIdentity, resolvePendingVrcxPlayerIdentity } from '../src/autoguard/vrcxPlayerIdentityBridge.js';
 
 test('recovers an exact unresolved VRCX player after applyUser resolves its ID', () => {
     const room = 'wrld_test:123', playerList = new Map([['', { userId: '', displayName: 'Newcomer', joinTime: 1234 }]]), friendList = new Map();
@@ -63,4 +63,13 @@ test('does not remove ambiguous unresolved records with identical join timestamp
     rememberPendingVrcxPlayerIdentity({ displayName: 'Same', location: room, joinTime: 300 });
     assert.equal(forgetPendingVrcxPlayerIdentity({ displayName: 'Same', location: room, joinTime: 300 }), false);
     assert.equal(getPendingVrcxPlayerIdentityCount(), before + 2);
+});
+
+
+test('clears unresolved join identities when VRCX resets the room', () => {
+    rememberPendingVrcxPlayerIdentity({ displayName: 'OldRoomPlayer', location: 'wrld_old:instance', joinTime: 500 });
+    rememberPendingVrcxPlayerIdentity({ displayName: 'AnotherOldPlayer', location: 'wrld_old:instance', joinTime: 600 });
+    const cleared = clearPendingVrcxPlayerIdentities();
+    assert.ok(cleared >= 2);
+    assert.equal(getPendingVrcxPlayerIdentityCount(), 0);
 });
