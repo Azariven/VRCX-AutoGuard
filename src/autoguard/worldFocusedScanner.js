@@ -48,7 +48,13 @@ export function createWorldFocusedScanner({
     inFlight.set(id, scanSession);
     emit({ action: 'scan-started', userId: id, reason });
     try {
-      const result = await inspectProfile(profile, selfId, { reason, location, session });
+      const result = await inspectProfile(profile, selfId, {
+        reason,
+        location,
+        session: scanSession,
+        // Enforcement must re-check this after async profile confirmation and queue waits.
+        isCurrent: () => scanSession === session && present.has(id)
+      });
       if (scanSession !== session || !present.has(id)) return { action: 'stale-session', userId: id };
       if (result?.action === 'error' || result?.action === 'verification-error') {
         pending.set(id, { reason, session, retry: true });
