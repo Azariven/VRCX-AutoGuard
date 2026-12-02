@@ -23,11 +23,17 @@ export function createWorldFocusedScanner({
   const present = new Map(), scanned = new Set(), friendAddedAt = new Map();
   const timeline = [], pending = new Map(), inFlight = new Map();
   const emit = event => onEvent({ at: new Date().toISOString(), ...event });
+  const isWhitelisted = id => getWhitelist().some(value => normalizeUserId(value) === id);
 
   async function scan(userId, reason) {
     const id = normalizeUserId(userId);
     if (!id || id === selfId || !present.has(id)) {
-      return { action: 'ignored', reason: 'not-in-world-or-whitelisted' };
+      return { action: 'ignored', reason: 'not-in-world' };
+    }
+    if (isWhitelisted(id)) {
+      pending.delete(id);
+      emit({ action: 'whitelisted-skipped', userId: id, reason: 'formal-whitelist-exemption' });
+      return { action: 'whitelisted', userId: id };
     }
     if (scanned.has(id)) return { action: 'already-scanned', userId: id };
     if (inFlight.get(id) === session) return { action: 'scan-in-progress', userId: id };
@@ -105,7 +111,7 @@ export function createWorldFocusedScanner({
         });
         continue;
       }
-      if (id !== selfId) present.set(id, { ...player, userId: id, joinedAt: player.joinedAt || Date.now() });
+      if (id !== selfId && !isWhitelisted(id)) present.set(id, { ...player, userId: id, joinedAt: player.joinedAt || Date.now() });
     }
     emit({ action: 'world-entered', location, playerCount: present.size });
   }
@@ -135,7 +141,7 @@ export function createWorldFocusedScanner({
         });
         continue;
       }
-      if (id === selfId) continue;
+      if (id === selfId || isWhitelisted(id)) continue;
       snapshot.set(id, player);
     }
 
@@ -175,7 +181,7 @@ export function createWorldFocusedScanner({
     if (!rapid && !massLeave) return;
     const reason = massLeave ? 'mass-departure' : 'rapid-room-churn';
     const candidates = [...present.entries()]
-      .filter(([id]) => !scanned.has(id))
+      .filter(([id]) => !scanned.has(id) && !isWhitelisted(id))
       .sort((a, b) => massLeave
         ? (b[1].joinedAt || 0) - (a[1].joinedAt || 0)
         : (a[1].joinedAt || 0) - (b[1].joinedAt || 0))
@@ -198,6 +204,10 @@ export function createWorldFocusedScanner({
     if (id === selfId) {
       emit({ action: 'player-join-skipped', userId: id, reason: 'current-user' });
       return { action: 'ignored', reason: 'current-user' };
+    }
+    if (isWhitelisted(id)) {
+      emit({ action: 'whitelisted-skipped', userId: id, reason: 'formal-whitelist-exemption' });
+      return { action: 'whitelisted', userId: id };
     }
     if (present.has(id)) {
       // VRCX may replay an event while restoring the Game Log tail. Treat it
