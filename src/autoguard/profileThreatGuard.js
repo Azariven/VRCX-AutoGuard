@@ -108,6 +108,20 @@ export function createProfileThreatGuard({
         return entry;
       }
 
+      // The player may leave or the room may change while the confirmation request is in flight.
+      // Do not enforce a match for a player who is no longer part of this scan session.
+      if (typeof context.isCurrent === "function" && !context.isCurrent()) {
+        const entry = {
+          action: "stale-session",
+          userId,
+          displayName: String(confirmedProfile.displayName || profile?.displayName || ""),
+          source,
+          reason: "player-no-longer-in-current-room"
+        };
+        onLog(entry);
+        return entry;
+      }
+
       // A whitelist update may happen while the independent confirmation request is in flight.
       // Re-check immediately before any enforcement decision so a newly trusted user is never blocked.
       if (isWhitelisted(userId)) {
@@ -170,7 +184,24 @@ export function createProfileThreatGuard({
       if (blocked.has(userId)) return { action: "already-blocked", ...match };
 
       try {
-        await queue.enqueue(userId);
+        const shouldProceed = () =>
+          (typeof context.isCurrent !== "function" || context.isCurrent()) &&
+          !isWhitelisted(userId) && isEnabled() && !isPreviewOnly();
+        const queueResult = await queue.enqueue(userId, shouldProceed);
+        if (queueResult?.skipped) {
+          let entry;
+          if (typeof context.isCurrent === "function" && !context.isCurrent()) {
+            entry = { action: "stale-session", ...match, reason: "player-left-before-enforcement" };
+          } else if (isWhitelisted(userId)) {
+            entry = { action: "whitelisted", ...match, reason: "whitelist-exempt-before-enforcement" };
+          } else if (!isEnabled()) {
+            entry = { action: "match-disabled", ...match, reason: "protection-disabled-before-enforcement" };
+          } else {
+            entry = { action: "preview", ...match, reason: "preview-enabled-before-enforcement" };
+          }
+          onLog(entry);
+          return entry;
+        }
         blocked.add(userId);
         const entry = {
           action: "blocked",
