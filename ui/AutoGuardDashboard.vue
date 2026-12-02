@@ -141,6 +141,7 @@ onMounted(() => { void initAutoGuardStore(); });
     </section>
     <section class="autoguard__activity whitelist-manager">
       <h3>白名單管理 <small>{{ state.whitelist.length }} 位</small></h3>
+      <p class="empty">正式白名單完全豁免自動掃描與封鎖；待審核候選仍會正常掃描，需由你手動確認後才會加入。</p>
       <div class="whitelist-add">
         <input v-model.trim="whitelistInput" type="text" placeholder="輸入完整 VRChat User ID（usr_...）" @keydown.enter.prevent="onAddWhitelistManually">
         <button @click="onAddWhitelistManually">直接新增</button>
