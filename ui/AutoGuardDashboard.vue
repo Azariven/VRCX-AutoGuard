@@ -1,11 +1,21 @@
 <script setup>
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import {
   initAutoGuardStore, setAutoGuardEnabled, setAutoGuardPreviewOnly, setAutoGuardRule,
-  addAutoGuardWhitelist, removeAutoGuardWhitelist, recordAutoGuardPendingFriend, dismissAutoGuardPendingFriend, setAutoGuardFriendReviewSettings, useAutoGuardDashboardState
+  addAutoGuardWhitelist, removeAutoGuardWhitelist, importAutoGuardWhitelistJson, exportAutoGuardWhitelistJson,
+  recordAutoGuardPendingFriend, dismissAutoGuardPendingFriend, setAutoGuardFriendReviewSettings, useAutoGuardDashboardState
 } from '../../autoguard/dashboardStore.js';
 
 const state = useAutoGuardDashboardState();
+const whitelistInput = ref('');
+const whitelistSearch = ref('');
+const whitelistImportText = ref('');
+const whitelistExportText = ref('');
+const whitelistMessage = ref('');
+const filteredWhitelist = computed(() => {
+  const query = whitelistSearch.value.trim().toLowerCase();
+  return state.whitelist.filter(userId => !query || userId.toLowerCase().includes(query));
+});
 const recentEvents = computed(() => [...state.events].slice(-100).reverse());
 const statusText = computed(() => state.enabled ? '防護已啟用' : '防護已停用');
 const pipelineLabel = computed(() => ({ connected: 'VRCX 正常事件流程已連線', paused: 'VRCX 流程暫停', disposed: 'VRCX 流程已停止' }[state.vrcxPipelineStatus] || '等待 VRCX 正常事件流程'));
@@ -31,6 +41,25 @@ const onToggleEnabled = event => setAutoGuardEnabled(!!event.currentTarget?.chec
 const onTogglePreviewOnly = event => setAutoGuardPreviewOnly(!!event.currentTarget?.checked);
 const onToggleRule = (domain, event) => setAutoGuardRule(domain, !!event.currentTarget?.checked);
 const onToggleReview = event => setAutoGuardFriendReviewSettings({ autoBlockEnabled: !!event.currentTarget?.checked });
+const onAddWhitelistManually = async () => {
+  const userId = whitelistInput.value.trim();
+  const added = await addAutoGuardWhitelist(userId);
+  whitelistMessage.value = added ? '已加入白名單。' : 'User ID 格式不正確，請確認完整 usr_ UUID。';
+  if (added) whitelistInput.value = '';
+};
+const onImportWhitelist = async () => {
+  try {
+    const result = await importAutoGuardWhitelistJson(whitelistImportText.value);
+    whitelistMessage.value = `匯入完成：新增 ${result.imported} 筆，目前共 ${result.total} 筆。`;
+    whitelistImportText.value = '';
+  } catch (error) {
+    whitelistMessage.value = `匯入失敗：${String(error?.message || error)}`;
+  }
+};
+const onExportWhitelist = () => {
+  whitelistExportText.value = exportAutoGuardWhitelistJson();
+  whitelistMessage.value = '已產生 JSON；可複製下方內容保存。';
+};
 const onInviteSlotChange = event => {
   const value = event.currentTarget?.value ?? '';
   setAutoGuardFriendReviewSettings({ inviteMessageSlot: value === '' ? null : Math.max(0, Math.min(10, Number(value))) });
@@ -110,12 +139,30 @@ onMounted(() => { void initAutoGuardStore(); });
         <button @click="addAutoGuardWhitelist(item.userId)">確認安全並加入</button>
       </li></ol>
     </section>
-    <section class="autoguard__activity">
-      <h3>已確認白名單 <small>{{ state.whitelist.length }}</small></h3>
-      <p v-if="!state.whitelist.length" class="empty">尚未加入白名單。</p>
-      <ol v-else><li v-for="userId in state.whitelist" :key="userId">
+    <section class="autoguard__activity whitelist-manager">
+      <h3>白名單管理 <small>{{ state.whitelist.length }} 位</small></h3>
+      <div class="whitelist-add">
+        <input v-model.trim="whitelistInput" type="text" placeholder="輸入完整 VRChat User ID（usr_...）" @keydown.enter.prevent="onAddWhitelistManually">
+        <button @click="onAddWhitelistManually">直接新增</button>
+      </div>
+      <div class="whitelist-add">
+        <input v-model.trim="whitelistSearch" type="search" placeholder="搜尋白名單 User ID">
+        <span class="empty">顯示 {{ filteredWhitelist.length }} / {{ state.whitelist.length }}</span>
+      </div>
+      <p v-if="whitelistMessage" class="empty">{{ whitelistMessage }}</p>
+      <p v-if="!filteredWhitelist.length" class="empty">{{ state.whitelist.length ? '沒有符合的 User ID。' : '尚未加入白名單。' }}</p>
+      <ol v-else><li v-for="userId in filteredWhitelist" :key="userId">
         <strong>{{ userId }}</strong><button class="remove" @click="removeAutoGuardWhitelist(userId)">移除</button>
       </li></ol>
+      <details class="whitelist-transfer">
+        <summary>JSON 匯入／匯出</summary>
+        <textarea v-model="whitelistImportText" rows="4" placeholder='貼上 JSON 陣列，例如 ["usr_..."]，或 {"whitelist":["usr_..."]}'></textarea>
+        <div class="actions">
+          <button @click="onImportWhitelist" :disabled="!whitelistImportText.trim()">匯入並合併</button>
+          <button @click="onExportWhitelist">產生匯出 JSON</button>
+        </div>
+        <textarea v-if="whitelistExportText" :value="whitelistExportText" rows="5" readonly aria-label="白名單匯出 JSON"></textarea>
+      </details>
     </section>
     <section class="autoguard__activity">
       <h3>最近活動 <small>最多保留 200 筆</small></h3>
@@ -147,6 +194,6 @@ h2,h3,p{margin:0}h2{font-size:1.4rem}h3{font-size:1rem;margin-bottom:12px}
 .autoguard__activity li div{display:grid;gap:4px;min-width:0}.autoguard__activity li span,.autoguard__activity time{font-size:.85rem;opacity:.7;overflow-wrap:anywhere}
 .autoguard__activity h3 small{font-size:.8rem;opacity:.6;font-weight:400;margin-left:8px}
 .autoguard .actions{display:flex;gap:8px;flex-wrap:wrap}.autoguard button{border:1px solid var(--border);border-radius:8px;padding:7px 10px;background:transparent;color:inherit;cursor:pointer}
-.autoguard .remove{opacity:.7}.tag--success{color:#16834a}.tag--danger{color:#c43d3d}.tag--muted{opacity:.7}
-@media(max-width:800px){.autoguard__room-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.autoguard__header{align-items:flex-start;flex-direction:column}.autoguard__stats{grid-template-columns:1fr}.autoguard__room-stats{grid-template-columns:1fr}.autoguard__activity li{align-items:flex-start;flex-direction:column}}
+.autoguard .remove{opacity:.7}.whitelist-add{display:flex;gap:8px;align-items:center;margin:10px 0}.whitelist-add input,.whitelist-transfer textarea{width:100%;min-width:0;border:1px solid var(--border);border-radius:8px;padding:9px;background:var(--card);color:inherit}.whitelist-transfer{margin-top:12px;border-top:1px solid var(--border);padding-top:12px}.whitelist-transfer summary{cursor:pointer;font-weight:600}.whitelist-transfer textarea{display:block;margin:10px 0;resize:vertical}.whitelist-transfer button:disabled{opacity:.4;cursor:not-allowed}.tag--success{color:#16834a}.tag--danger{color:#c43d3d}.tag--muted{opacity:.7}
+@media(max-width:800px){.autoguard__room-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.whitelist-add{align-items:stretch;flex-direction:column}.autoguard__header{align-items:flex-start;flex-direction:column}.autoguard__stats{grid-template-columns:1fr}.autoguard__room-stats{grid-template-columns:1fr}.autoguard__activity li{align-items:flex-start;flex-direction:column}}
 </style>
