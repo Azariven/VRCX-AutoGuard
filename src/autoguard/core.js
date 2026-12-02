@@ -105,10 +105,13 @@ export function createModerationQueue({ sendBlock, onLog = () => {}, maxRetries 
     let queue = Promise.resolve();
     let disposed = false;
 
-    async function block(userId) {
+    async function block(userId, shouldProceed = () => true) {
         let attempt = 0;
         while (true) {
             if (disposed) throw new Error('AutoGuard queue disposed');
+            // Re-check eligibility when dequeued and before every rate-limit retry.
+            // A player may leave the room or enter the formal whitelist while waiting.
+            if (!shouldProceed()) return { skipped: true, reason: 'eligibility-changed-before-enforcement' };
             try {
                 return await sendBlock(userId);
             } catch (error) {
@@ -127,8 +130,8 @@ export function createModerationQueue({ sendBlock, onLog = () => {}, maxRetries 
     }
 
     return {
-        enqueue(userId) {
-            const task = queue.then(() => block(userId));
+        enqueue(userId, shouldProceed = () => true) {
+            const task = queue.then(() => block(userId, shouldProceed));
             queue = task.catch((error) => {
                 onLog({ status: 'error', userId, message: String(error?.message || error) });
             });
