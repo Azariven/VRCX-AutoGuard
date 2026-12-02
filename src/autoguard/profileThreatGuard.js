@@ -43,7 +43,18 @@ export function createProfileThreatGuard({
 
     await ensureReady();
     const source = String(context.source || "profile-scan");
-    const whitelisted = isWhitelisted(userId);
+    if (isWhitelisted(userId)) {
+      const entry = {
+        action: "whitelisted",
+        userId,
+        displayName: String(profile?.displayName || ""),
+        source,
+        reason: "whitelist-exempt"
+      };
+      onLog(entry);
+      return entry;
+    }
+
     onScan({
       userId,
       displayName: String(profile?.displayName || ""),
@@ -124,7 +135,7 @@ export function createProfileThreatGuard({
 
       if (!isEnabled()) {
         const entry = {
-          action: whitelisted ? "whitelisted" : "match-disabled",
+          action: "match-disabled",
           ...match,
           message: "The profile match was confirmed, but protection execution is disabled."
         };
@@ -136,7 +147,6 @@ export function createProfileThreatGuard({
         const entry = {
           action: "preview",
           ...match,
-          whitelistOverride: whitelisted,
           message: "Preview mode is enabled; no block request was sent."
         };
         onLog(entry);
@@ -150,8 +160,7 @@ export function createProfileThreatGuard({
         blocked.add(userId);
         const entry = {
           action: "blocked",
-          ...match,
-          whitelistOverride: whitelisted
+          ...match
         };
         onLog(entry);
         return entry;
