@@ -263,3 +263,22 @@ test('same-room roster reconciliation immediately scans each newly discovered me
   assert.deepEqual(calls, [first, newcomerA, newcomerB]);
   assert.equal(scanner.getStats().scanned, 3);
 });
+
+
+test('passes a live session guard to async profile inspection', async () => {
+  let isCurrent;
+  const scanner = createWorldFocusedScanner({
+    getProfile: userId => ({ id: userId, bio: '' }),
+    inspectProfile: async (_profile, _selfId, context) => {
+      isCurrent = context.isCurrent;
+      scanner.enterWorld({ currentLocation: 'wrld_next:instance', currentUserId: id(99) });
+      return { action: 'no-match' };
+    }
+  });
+  scanner.enterWorld({ currentLocation: 'wrld_before:instance', currentUserId: id(99) });
+  const result = await scanner.playerJoined({ userId: id(88), timestamp: 8800 });
+  assert.equal(typeof isCurrent, 'function');
+  assert.equal(isCurrent(), false);
+  assert.equal(result.action, 'stale-session');
+  assert.equal(scanner.getStats().scanned, 0);
+});
