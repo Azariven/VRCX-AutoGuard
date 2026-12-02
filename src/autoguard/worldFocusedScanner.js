@@ -22,6 +22,7 @@ export function createWorldFocusedScanner({
   let location = '', selfId = '', session = 0;
   const present = new Map(), scanned = new Set(), friendAddedAt = new Map();
   const timeline = [], pending = new Map(), inFlight = new Map();
+  let nextPresenceToken = 0;
   const emit = event => onEvent({ at: new Date().toISOString(), ...event });
   const isWhitelisted = id => getWhitelist().some(value => normalizeUserId(value) === id);
 
@@ -36,26 +37,31 @@ export function createWorldFocusedScanner({
       return { action: 'whitelisted', userId: id };
     }
     if (scanned.has(id)) return { action: 'already-scanned', userId: id };
-    if (inFlight.get(id) === session) return { action: 'scan-in-progress', userId: id };
+    const currentPresenceToken = present.get(id)?.__presenceToken;
+    const activeScan = inFlight.get(id);
+    if (activeScan?.session === session && activeScan?.presenceToken === currentPresenceToken) {
+      return { action: 'scan-in-progress', userId: id };
+    }
     const profile = getProfile(id);
     if (!profile) {
-      pending.set(id, { reason, session });
+      pending.set(id, { reason, session, presenceToken: currentPresenceToken });
       emit({ action: 'awaiting-profile', userId: id, reason });
       return { action: 'awaiting-profile', userId: id };
     }
     const scanSession = session;
+    const presenceToken = currentPresenceToken;
     pending.delete(id);
-    inFlight.set(id, scanSession);
+    inFlight.set(id, { session: scanSession, presenceToken });
     emit({ action: 'scan-started', userId: id, reason });
     try {
       const result = await inspectProfile(profile, selfId, {
         reason,
         location,
         session: scanSession,
-        // Enforcement must re-check this after async profile confirmation and queue waits.
-        isCurrent: () => scanSession === session && present.has(id)
+        // Room and arrival generation must still match after async confirmation and queue waits.
+        isCurrent: () => scanSession === session && present.get(id)?.__presenceToken === presenceToken
       });
-      if (scanSession !== session || !present.has(id)) return { action: 'stale-session', userId: id };
+      if (scanSession !== session || present.get(id)?.__presenceToken !== presenceToken) return { action: 'stale-session', userId: id };
       if (result?.action === 'error' || result?.action === 'verification-error') {
         pending.set(id, { reason, session, retry: true });
         emit({
@@ -85,13 +91,13 @@ export function createWorldFocusedScanner({
       });
       return { action: 'error', userId: id, error };
     } finally {
-      if (inFlight.get(id) === scanSession) inFlight.delete(id);
+      if (inFlight.get(id)?.session === scanSession && inFlight.get(id)?.presenceToken === presenceToken) inFlight.delete(id);
     }
   }
 
   async function profileAvailable(userId) {
     const id = normalizeUserId(userId), item = pending.get(id);
-    if (!item || item.session !== session || !present.has(id)) return { action: 'ignored' };
+    if (!item || item.session !== session || present.get(id)?.__presenceToken !== item.presenceToken) return { action: 'ignored' };
     return scan(id, item.reason);
   }
 
@@ -117,7 +123,12 @@ export function createWorldFocusedScanner({
         });
         continue;
       }
-      if (id !== selfId && !isWhitelisted(id)) present.set(id, { ...player, userId: id, joinedAt: player.joinedAt || Date.now() });
+      if (id !== selfId && !isWhitelisted(id)) present.set(id, {
+        ...player,
+        userId: id,
+        joinedAt: player.joinedAt || Date.now(),
+        __presenceToken: ++nextPresenceToken
+      });
     }
     emit({ action: 'world-entered', location, playerCount: present.size });
   }
@@ -161,7 +172,8 @@ export function createWorldFocusedScanner({
     const newlyPresent = [];
     for (const [id, player] of snapshot) {
       if (present.has(id)) {
-        present.set(id, { ...present.get(id), ...player, userId: id });
+        const existing = present.get(id);
+        present.set(id, { ...existing, ...player, userId: id, __presenceToken: existing.__presenceToken });
         continue;
       }
       newlyPresent.push({ ...player, userId: id });
@@ -225,7 +237,7 @@ export function createWorldFocusedScanner({
     }
     emit({ action: 'player-joined', userId: id, displayName: String(player.displayName || '') });
     const now = Number.isFinite(player.timestamp) ? player.timestamp : Date.now();
-    present.set(id, { ...player, joinedAt: now });
+    present.set(id, { ...player, joinedAt: now, __presenceToken: ++nextPresenceToken });
     timeline.push({ id, type: 'join', at: now }); trim(now);
     const addedAt = friendAddedAt.get(id);
     const recentFriend = Number.isFinite(addedAt) && now >= addedAt &&
