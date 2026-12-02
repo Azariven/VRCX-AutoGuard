@@ -75,3 +75,10 @@ export function forgetPendingVrcxPlayerIdentity(options = {}) {
     pendingIdentities.splice(pendingIdentities.indexOf(matches[0]), 1);
     return true;
 }
+
+/** Clear all unresolved joins when VRCX commits a room reset. */
+export function clearPendingVrcxPlayerIdentities() {
+    const cleared = pendingIdentities.length;
+    pendingIdentities.length = 0;
+    return cleared;
+}
