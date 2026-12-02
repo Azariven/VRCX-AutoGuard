@@ -188,3 +188,44 @@ test("rechecks room eligibility when a moderation task reaches the queue", async
   assert.equal(secondResult.action, "stale-session");
   assert.deepEqual(blockCalls, [id]);
 });
+
+
+test("a re-entering player is inspected under a new arrival generation", async () => {
+  let oldCurrent = true;
+  let newCurrent = true;
+  let blocks = 0;
+  const confirmations = [];
+  let signalBothConfirmations;
+  const bothConfirmationsStarted = new Promise(resolve => { signalBothConfirmations = resolve; });
+  const guard = createProfileThreatGuard({
+    sendBlock: async () => { blocks++; return { ok: true }; },
+    isEnabled: () => true,
+    isPreviewOnly: () => false,
+    confirmProfile: async userId => new Promise(resolve => {
+      confirmations.push(() => resolve({ id: userId, bio: "hexed.cc" }));
+      if (confirmations.length === 2) signalBothConfirmations();
+    })
+  });
+
+  const first = guard.inspect(
+    { id, bio: "hexed.cc" },
+    "",
+    { session: 4, presenceToken: 10, isCurrent: () => oldCurrent }
+  );
+  await Promise.resolve();
+  const second = guard.inspect(
+    { id, bio: "hexed.cc" },
+    "",
+    { session: 4, presenceToken: 11, isCurrent: () => newCurrent }
+  );
+  await bothConfirmationsStarted;
+
+  oldCurrent = false;
+  confirmations[0]();
+  confirmations[1]();
+  const [firstResult, secondResult] = await Promise.all([first, second]);
+
+  assert.equal(firstResult.action, "stale-session");
+  assert.equal(secondResult.action, "blocked");
+  assert.equal(blocks, 1);
+});
