@@ -37,18 +37,24 @@ test("deduplicates repeated profile loads", async () => {
   assert.equal(result.action, "already-blocked");
 });
 
-test("a confirmed profile-domain match overrides whitelist during active enforcement", async () => {
+test("formal whitelist exempts a user from profile scanning and blocking", async () => {
   let calls = 0;
+  let scans = 0;
+  let confirmations = 0;
   const guard = createProfileThreatGuard({
     sendBlock: async () => { calls++; return { ok: true }; },
     isWhitelisted: userId => userId === id,
     isEnabled: () => true,
-    isPreviewOnly: () => false
+    isPreviewOnly: () => false,
+    onScan: () => { scans++; },
+    confirmProfile: async () => { confirmations++; return { id, bio: "hexed.cc" }; }
   });
   const result = await guard.inspect({ id, bio: "hexed.cc" }, "", { source: "group-invite" });
-  assert.equal(result.action, "blocked");
-  assert.equal(result.whitelistOverride, true);
-  assert.equal(calls, 1);
+  assert.equal(result.action, "whitelisted");
+  assert.equal(result.reason, "whitelist-exempt");
+  assert.equal(calls, 0);
+  assert.equal(scans, 0);
+  assert.equal(confirmations, 0);
 });
 
 test("a first-pass domain match is not enforced when the second profile fetch does not confirm it", async () => {
