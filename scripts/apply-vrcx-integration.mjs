@@ -236,7 +236,7 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
   [
     "import * as workerTimers from 'worker-timers';",
     "import * as workerTimers from 'worker-timers';\n" +
-    "import { onAutoGuardVrcxRoomCommitted, onAutoGuardVrcxPlayerCommitted, onAutoGuardVrcxPlayerRemoved, setAutoGuardVrcxPipelinePaused } from '../autoguard/vrcxRoomRuntime.js';\n" +
+    "import { onAutoGuardVrcxRoomCommitted, onAutoGuardVrcxPlayerRemoved, setAutoGuardVrcxPipelinePaused } from '../autoguard/vrcxRoomRuntime.js';\n" +
     "import { setAutoGuardPipelineStatus } from '../autoguard/dashboardStore.js';",
     "attach AutoGuard to VRCX game-log coordinator"
   ],
