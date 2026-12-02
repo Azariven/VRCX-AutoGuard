@@ -238,7 +238,7 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "import * as workerTimers from 'worker-timers';\n" +
     "import { onAutoGuardVrcxRoomCommitted, onAutoGuardVrcxPlayerCommitted, onAutoGuardVrcxPlayerRemoved, setAutoGuardVrcxPipelinePaused } from '../autoguard/vrcxRoomRuntime.js';\n" +
     "import { setAutoGuardPipelineStatus } from '../autoguard/dashboardStore.js';\n" +
-    "import { rememberPendingVrcxPlayerIdentity } from '../autoguard/vrcxPlayerIdentityBridge.js';",
+    "import { rememberPendingVrcxPlayerIdentity, forgetPendingVrcxPlayerIdentity } from '../autoguard/vrcxPlayerIdentityBridge.js';",
     "attach AutoGuard to VRCX game-log coordinator"
   ],
   [
@@ -349,7 +349,11 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "        case 'player-left':\n" +
     "            // Notify the scanner through the same VRCX leave-event path, even if its local row is already absent.\n" +
     "            void onAutoGuardVrcxPlayerRemoved(userId, Date.parse(gameLog.dt));\n" +
-    "            const ref1 = locationStore.lastLocation.playerList.get(userId);",
+    "            const ref1 = locationStore.lastLocation.playerList.get(userId);\n" +
+    "            // Clear a pending identity only when VRCX's unresolved row matches the leaving player exactly.\n" +
+    "            if (ref1 && !String(ref1.userId || '').trim() && ref1.displayName === gameLog.displayName) {\n" +
+    "                forgetPendingVrcxPlayerIdentity({ displayName: ref1.displayName, location: locationStore.lastLocation.location, joinTime: ref1.joinTime });\n" +
+    "            }",
     "forward VRCX player leave events before local-row short circuit"
   ]
 ]);
