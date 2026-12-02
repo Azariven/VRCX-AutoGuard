@@ -73,3 +73,21 @@ test('clears unresolved join identities when VRCX resets the room', () => {
     assert.ok(cleared >= 2);
     assert.equal(getPendingVrcxPlayerIdentityCount(), 0);
 });
+
+
+test('retires a queued identity when VRCX has already committed the same join with its ID', () => {
+    const room = 'wrld_test:already-resolved';
+    const playerId = 'usr_77777777-7777-7777-7777-777777777777';
+    const player = { userId: playerId, displayName: 'AlreadyResolved', joinTime: 700 };
+    const playerList = new Map([[playerId, player]]);
+    const before = getPendingVrcxPlayerIdentityCount();
+    rememberPendingVrcxPlayerIdentity({ displayName: 'AlreadyResolved', location: room, joinTime: 700 });
+    const result = resolvePendingVrcxPlayerIdentity({
+        playerList,
+        location: room,
+        userId: playerId,
+        displayName: 'AlreadyResolved'
+    });
+    assert.equal(result, player);
+    assert.equal(getPendingVrcxPlayerIdentityCount(), before);
+});
