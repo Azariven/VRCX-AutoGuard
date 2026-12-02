@@ -95,3 +95,23 @@ test("preview-only mode records a matching domain without sending a block reques
   assert.equal(calls, 0);
   assert.equal(entries.at(-1).action, "preview");
 });
+
+
+test("whitelisting during second-pass confirmation prevents enforcement", async () => {
+  let whitelisted = false;
+  let blocks = 0;
+  const guard = createProfileThreatGuard({
+    sendBlock: async () => { blocks++; },
+    isWhitelisted: () => whitelisted,
+    confirmProfile: async userId => {
+      whitelisted = true;
+      return { id: userId, bio: "hexed.cc" };
+    },
+    isEnabled: () => true,
+    isPreviewOnly: () => false
+  });
+  const result = await guard.inspect({ id, bio: "hexed.cc" });
+  assert.equal(result.action, "whitelisted");
+  assert.equal(result.reason, "whitelist-exempt-after-confirmation");
+  assert.equal(blocks, 0);
+});
