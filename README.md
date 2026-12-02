@@ -64,7 +64,7 @@ AutoGuard 的核心理念，是將可取得的公開個人檔案資訊與目前�
 #### 3. 第二次資料確認、白名單與預覽
 - 第一次 Bio／Bio Link 命中指定網域後，系統會再次向 VRCX 取得該使用者的公開個人檔案，不以同一份快取資料代替第二次確認。
 - 第二次資料未命中、取得失敗或使用者 ID 不符時，不會封鎖；取得失敗會留下錯誤紀錄，該玩家仍可重試。
-- 白名單玩家仍會進行檢查；只有防護開關已啟用、第二次資料仍命中且預覽模式關閉時，確認命中才會覆蓋白名單並送出封鎖請求。
+- 正式白名單玩家完全豁免自動掃描與封鎖，不會觸發 Bio／Bio Links 檢查或第二次確認請求。待確認候選仍會正常掃描，只有使用者手動確認後才加入正式白名單。
 - 預覽模式預設開啟，命中只會記錄，不會發出封鎖請求；防護開關與預覽模式是兩個獨立設定。
 
 #### 3. 白名單與人工審核
@@ -157,7 +157,7 @@ The goal is not to claim that every bot can be detected, or to exploit VRChat or
 #### 3. Second-pass confirmation, whitelist, and preview
 - After an initial Bio/Bio Link domain match, AutoGuard makes a separate public-profile request through VRCX to confirm the match; it does not treat the same cached response as a second confirmation.
 - No block is sent when the second response no longer matches, the fetch fails, or the returned user ID is invalid. Fetch failures are logged and the player remains eligible for retry.
-- Whitelisted players are still scanned. A confirmed match overrides the whitelist only when protection is enabled and Preview Only is disabled.
+- Formally whitelisted users are fully exempt from automatic scanning and blocking; they do not trigger Bio/Bio Links inspection or a second-pass confirmation request. Pending candidates continue to be scanned and become formally whitelisted only after the user confirms them.
 - Preview Only is enabled by default and records matches without sending block requests. It is independent of the main protection switch.
 
 #### 3. Whitelist and manual review
