@@ -81,7 +81,7 @@ export function createWorldFocusedScanner({
       return result;
     } catch (error) {
       // A transient profile/API failure must not permanently mark this user scanned.
-      if (scanSession === session && present.has(id)) {
+      if (scanSession === session && present.get(id)?.__presenceToken === presenceToken) {
         pending.set(id, { reason, session, presenceToken, retry: true });
       }
       emit({
