@@ -108,6 +108,20 @@ export function createProfileThreatGuard({
         return entry;
       }
 
+      // A whitelist update may happen while the independent confirmation request is in flight.
+      // Re-check immediately before any enforcement decision so a newly trusted user is never blocked.
+      if (isWhitelisted(userId)) {
+        const entry = {
+          action: "whitelisted",
+          userId,
+          displayName: String(confirmedProfile.displayName || profile?.displayName || ""),
+          source,
+          reason: "whitelist-exempt-after-confirmation"
+        };
+        onLog(entry);
+        return entry;
+      }
+
       const confirmedSignals = detectProfileSignals(
         collectProfileText(confirmedProfile),
         getEnabledDomains()
