@@ -31,9 +31,10 @@ export function resolvePendingVrcxPlayerIdentity(options = {}) {
         // retire only its matching queued record so it cannot contaminate a later same-name join.
         prunePending();
         const existingJoinTime = Number(existing.joinTime);
+        const existingDisplayName = String(existing.displayName || name).trim();
         const exactPending = pendingIdentities.filter(item =>
             item.location === room &&
-            item.displayName === name &&
+            item.displayName === existingDisplayName &&
             Number.isFinite(existingJoinTime) &&
             item.joinTime === existingJoinTime
         );
