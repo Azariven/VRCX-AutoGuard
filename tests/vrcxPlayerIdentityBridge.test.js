@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getPendingVrcxPlayerIdentityCount, rememberPendingVrcxPlayerIdentity, resolvePendingVrcxPlayerIdentity } from '../src/autoguard/vrcxPlayerIdentityBridge.js';
+import { forgetPendingVrcxPlayerIdentity, getPendingVrcxPlayerIdentityCount, rememberPendingVrcxPlayerIdentity, resolvePendingVrcxPlayerIdentity } from '../src/autoguard/vrcxPlayerIdentityBridge.js';
 
 test('recovers an exact unresolved VRCX player after applyUser resolves its ID', () => {
     const room = 'wrld_test:123', playerList = new Map([['', { userId: '', displayName: 'Newcomer', joinTime: 1234 }]]), friendList = new Map();
@@ -41,4 +41,26 @@ test('exposes the number of retained unresolved joins', () => {
     const before = getPendingVrcxPlayerIdentityCount();
     rememberPendingVrcxPlayerIdentity({ displayName: 'Queued', location: 'wrld_test:queue', joinTime: 1 });
     assert.equal(getPendingVrcxPlayerIdentityCount(), before + 1);
+});
+
+
+test('removes only the exact unresolved player record when VRCX reports that player leaving', () => {
+    const room = 'wrld_test:leave-cleanup';
+    const before = getPendingVrcxPlayerIdentityCount();
+    rememberPendingVrcxPlayerIdentity({ displayName: 'Twin', location: room, joinTime: 100 });
+    rememberPendingVrcxPlayerIdentity({ displayName: 'Twin', location: room, joinTime: 200 });
+    assert.equal(forgetPendingVrcxPlayerIdentity({ displayName: 'Twin', location: room, joinTime: 100 }), true);
+    assert.equal(forgetPendingVrcxPlayerIdentity({ displayName: 'Twin', location: room }), false);
+    assert.equal(getPendingVrcxPlayerIdentityCount(), before + 1);
+    assert.equal(forgetPendingVrcxPlayerIdentity({ displayName: 'Twin', location: room, joinTime: 200 }), true);
+    assert.equal(getPendingVrcxPlayerIdentityCount(), before);
+});
+
+test('does not remove ambiguous unresolved records with identical join timestamps', () => {
+    const room = 'wrld_test:leave-ambiguous';
+    const before = getPendingVrcxPlayerIdentityCount();
+    rememberPendingVrcxPlayerIdentity({ displayName: 'Same', location: room, joinTime: 300 });
+    rememberPendingVrcxPlayerIdentity({ displayName: 'Same', location: room, joinTime: 300 });
+    assert.equal(forgetPendingVrcxPlayerIdentity({ displayName: 'Same', location: room, joinTime: 300 }), false);
+    assert.equal(getPendingVrcxPlayerIdentityCount(), before + 2);
 });
