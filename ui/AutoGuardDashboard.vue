@@ -33,7 +33,9 @@ const eventLabel = event => ({
   'match-disabled': '命中但防護執行已停用',
   'room-cleared': 'VRCX 已清空目前房間',
   'player-join-ignored': '忽略不屬於目前房間的進房事件',
-  'pipeline-dispatch-error': 'VRCX 流程事件轉交失敗'
+  'pipeline-dispatch-error': 'VRCX 流程事件轉交失敗',
+  'whitelisted-skipped': '白名單略過自動掃描',
+  'friend-review-action-skipped': '白名單略過好友審核處理'
 }[event.action] || event.action || '事件');
 const eventClass = event => event.action === 'blocked' ? 'success' : event.action === 'error' ? 'danger' : 'muted';
 const formatTime = value => value ? new Date(value).toLocaleString() : '';
