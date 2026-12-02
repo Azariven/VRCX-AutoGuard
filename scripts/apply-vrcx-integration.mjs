@@ -336,7 +336,7 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "            const ref = userStore.cachedUsers.get(userId);\n" +
     "            // A cached VRCX User does not guarantee its Public Profile is cached.\n" +
     "            // Request only the missing profile through VRCX's own API/cache path.\n" +
-    "            if (userId && typeof ref !== 'undefined' && !userStore.cachedProfiles.has(userId)) {\n" +
+    "            if (userId && userId !== userStore.currentUser.id && typeof ref !== 'undefined' && !userStore.cachedProfiles.has(userId)) {\n" +
     "                void userRequest.getPublicProfile({ userId }).catch((error) => {\n" +
     "                    console.warn('[VRCX AutoGuard] Could not load missing room-player profile:', userId, error);\n" +
     "                });\n" +
@@ -405,7 +405,7 @@ await patchFile("src/coordinators/userCoordinator.js", [
     "    });\n" +
     "    // If Photon resolved a previously ID-less room join, request its profile through VRCX.\n" +
     "    // applyPublicProfile will populate cachedProfiles and emit the normal AutoGuard event.\n" +
-    "    if (resolvedPendingRoomPlayer && !userStore.cachedProfiles.has(ref.id)) {\n" +
+    "    if (resolvedPendingRoomPlayer && ref.id !== userStore.currentUser.id && !userStore.cachedProfiles.has(ref.id)) {\n" +
     "        void userRequest.getPublicProfile({ userId: ref.id }).catch((error) => {\n" +
     "            console.warn('[VRCX AutoGuard] Could not load profile for resolved room player:', ref.id, error);\n" +
     "        });\n" +
@@ -437,7 +437,9 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "                    console.log('Fetching user from gameLog:', userId);\n" +
     "                }\n" +
     "                userRequest.getUser({ userId });\n" +
-    "                userRequest.getPublicProfile({ userId });\n" +
+    "                if (!userStore.cachedProfiles.has(userId)) {\n" +
+    "                    userRequest.getPublicProfile({ userId });\n" +
+    "                }\n" +
     "            }",
     "            } else if (userId) {\n" +
     "                if (AppDebug.debugGameLog || AppDebug.debugWebRequests) {\n" +
