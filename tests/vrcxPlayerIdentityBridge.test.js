@@ -23,12 +23,14 @@ test('does not guess when multiple unresolved joins share the same display name'
     assert.equal(playerList.size, 0);
 });
 test('does not match another room, a different name, or an invalid identity', () => {
-    const room = 'wrld_test:scope', playerList = new Map([['', { userId: '', displayName: 'OtherName' }]]);
+    const room = 'wrld_test:scope', playerList = new Map();
     rememberPendingVrcxPlayerIdentity({ displayName: 'Newcomer', location: room, joinTime: 100 });
     assert.equal(resolvePendingVrcxPlayerIdentity({ playerList, location: 'wrld_test:other', userId: 'usr_44444444-4444-4444-4444-444444444444', displayName: 'Newcomer' }), null);
-    assert.equal(resolvePendingVrcxPlayerIdentity({ playerList, location: room, userId: 'usr_55555555-5555-5555-5555-555555555555', displayName: 'Newcomer' }), null);
+    assert.equal(resolvePendingVrcxPlayerIdentity({ playerList, location: room, userId: 'usr_55555555-5555-5555-5555-555555555555', displayName: 'WrongName' }), null);
     assert.equal(resolvePendingVrcxPlayerIdentity({ playerList, location: room, userId: '', displayName: 'Newcomer' }), null);
+    assert.equal(playerList.size, 0);
 });
+
 test('preserves friend roster membership after resolving a pending friend', () => {
     const room = 'wrld_test:friend', playerList = new Map([['', { userId: '', displayName: 'Friend', joinTime: 99 }]]), friendList = new Map([['', { userId: '', displayName: 'Friend', joinTime: 99 }]]);
     rememberPendingVrcxPlayerIdentity({ displayName: 'Friend', location: room, joinTime: 99 });
