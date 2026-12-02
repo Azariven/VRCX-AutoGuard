@@ -1,3 +1,5 @@
+import { normalizeUserId } from './core.js';
+
 // @ts-nocheck
 /**
  * Time-based review policy for newly added friends.
@@ -22,4 +24,10 @@ export function getFriendReviewState(item, now = Date.now(), settings = FRIEND_R
   if (now < reminderAt) return { state: 'waiting', reminderAt, actionAt, due: false };
   if (now < actionAt) return { state: 'reminder-due', reminderAt, actionAt, due: false };
   return { state: 'action-due', reminderAt, actionAt, due: Boolean(settings.autoBlockEnabled) };
+}
+
+
+export function isFriendReviewWhitelisted(userId, whitelist = []) {
+  const id = normalizeUserId(userId);
+  return Boolean(id && whitelist.some(value => normalizeUserId(value) === id));
 }
