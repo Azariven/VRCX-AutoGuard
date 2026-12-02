@@ -58,6 +58,7 @@ export function createWorldFocusedScanner({
         reason,
         location,
         session: scanSession,
+        presenceToken,
         // Room and arrival generation must still match after async confirmation and queue waits.
         isCurrent: () => scanSession === session && present.get(id)?.__presenceToken === presenceToken
       });
