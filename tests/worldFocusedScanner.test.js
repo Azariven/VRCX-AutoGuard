@@ -16,15 +16,17 @@ test('scans a current-world player once and ignores repeat join events', async (
   assert.deepEqual(calls, [id(1)]);
 });
 
-test('whitelisted players are still scanned so confirmed matches can be evaluated', async () => {
+test('formal whitelist players are excluded from automatic scanning', async () => {
   let calls = 0;
   const scanner = createWorldFocusedScanner({
     getWhitelist: () => [id(2)], getProfile: userId => ({ id: userId }),
-    inspectProfile: async () => { calls++; return { action: 'whitelisted' }; }
+    inspectProfile: async () => { calls++; return { action: 'no-match' }; }
   });
   scanner.enterWorld({ currentLocation: 'private', currentUserId: id(99) });
-  await scanner.playerJoined({ userId: id(2) });
-  assert.equal(calls, 1);
+  const result = await scanner.playerJoined({ userId: id(2) });
+  assert.equal(result.action, 'whitelisted');
+  assert.equal(scanner.getStats().present, 0);
+  assert.equal(calls, 0);
 });
 
 test('recent friend-added timestamp is recognized only when the friend enters the world', async () => {
@@ -211,8 +213,8 @@ test('same-room VRCX roster snapshots remove occupants no longer present', async
 
 
 test('formal whitelist players are excluded from room roster and join scanning', async () => {
-  const first = userId(70);
-  const trusted = userId(71);
+  const first = id(70);
+  const trusted = id(71);
   const calls = [];
   const events = [];
   const scanner = createWorldFocusedScanner({
@@ -224,7 +226,7 @@ test('formal whitelist players are excluded from room roster and join scanning',
 
   scanner.enterWorld({
     currentLocation: 'wrld_whitelist:instance',
-    currentUserId: userId(99),
+    currentUserId: id(99),
     players: [{ userId: first }, { userId: trusted }]
   });
   assert.equal(scanner.getStats().present, 1);
