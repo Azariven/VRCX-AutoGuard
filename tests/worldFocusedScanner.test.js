@@ -282,3 +282,32 @@ test('passes a live session guard to async profile inspection', async () => {
   assert.equal(result.action, 'stale-session');
   assert.equal(scanner.getStats().scanned, 0);
 });
+
+
+test('a player re-entering the same room gets a new scan generation', async () => {
+  const target = id(89);
+  const resolvers = [];
+  const guards = [];
+  const calls = [];
+  const scanner = createWorldFocusedScanner({
+    getProfile: userId => ({ id: userId, bio: '' }),
+    inspectProfile: async profile => {
+      calls.push(profile.id);
+      return new Promise(resolve => resolvers.push(resolve));
+    }
+  });
+  scanner.enterWorld({ currentLocation: 'wrld_reentry:instance', currentUserId: id(99) });
+
+  const first = scanner.playerJoined({ userId: target, timestamp: 1000 });
+  await Promise.resolve();
+  await scanner.playerLeft(target, 1100);
+  const second = scanner.playerJoined({ userId: target, timestamp: 1200 });
+  await Promise.resolve();
+
+  assert.deepEqual(calls, [target, target]);
+  resolvers[0]({ action: 'no-match' });
+  resolvers[1]({ action: 'no-match' });
+  await Promise.all([first, second]);
+  assert.equal(scanner.getStats().scanned, 1);
+  assert.equal(scanner.getStats().present, 1);
+});
