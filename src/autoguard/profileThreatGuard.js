@@ -75,7 +75,10 @@ export function createProfileThreatGuard({
     }
 
     if (blocked.has(userId)) return { action: "already-blocked", userId, signals: initialSignals };
-    if (inFlight.has(userId)) return inFlight.get(userId);
+    // A leave/re-entry in the same room is a new scan generation for this same user.
+    // Do not let the old generation's promise suppress the new arrival's inspection.
+    const inFlightKey = [userId, context.session ?? "", context.presenceToken ?? ""].join(":");
+    if (inFlight.has(inFlightKey)) return inFlight.get(inFlightKey);
 
     const task = (async () => {
       let confirmedProfile;
@@ -219,9 +222,9 @@ export function createProfileThreatGuard({
         onLog(entry);
         return entry;
       }
-    })().finally(() => inFlight.delete(userId));
+    })().finally(() => inFlight.delete(inFlightKey));
 
-    inFlight.set(userId, task);
+    inFlight.set(inFlightKey, task);
     return task;
   }
 
