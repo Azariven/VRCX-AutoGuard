@@ -16,6 +16,7 @@ export function createVrcxNativePipeline({
   onError = () => {}
 } = {}) {
   let activeLocation = '';
+  let pausedReason = '';
   let disposed = false;
 
   function status(value, reason = '') {
@@ -38,6 +39,8 @@ export function createVrcxNativePipeline({
 
   function roomCommitted(location, players = []) {
     if (disposed) return Promise.resolve({ action: 'disposed' });
+    // A fresh committed room snapshot is the authoritative resume signal after Game Log re-enablement.
+    pausedReason = '';
     activeLocation = String(location || '');
     const roster = Array.isArray(players) ? players : [];
     status(
@@ -51,6 +54,9 @@ export function createVrcxNativePipeline({
 
   function playerCommitted(player = {}) {
     if (disposed) return Promise.resolve({ action: 'disposed' });
+    if (pausedReason) {
+      return Promise.resolve({ action: 'paused', reason: pausedReason });
+    }
     if (!activeLocation) {
       return Promise.resolve({ action: 'ignored', reason: 'no-vrcx-room-committed' });
     }
@@ -75,6 +81,9 @@ export function createVrcxNativePipeline({
 
   function playerRemoved(userId, timestamp = Date.now()) {
     if (disposed) return Promise.resolve({ action: 'disposed' });
+    if (pausedReason) {
+      return Promise.resolve({ action: 'paused', reason: pausedReason });
+    }
     if (!activeLocation) {
       return Promise.resolve({ action: 'ignored', reason: 'no-vrcx-room-committed' });
     }
@@ -84,18 +93,21 @@ export function createVrcxNativePipeline({
 
   function publicProfileCached(profile) {
     if (disposed) return Promise.resolve({ action: 'disposed' });
+    if (pausedReason) return Promise.resolve({ action: 'paused', reason: pausedReason });
     if (!profile?.id) return Promise.resolve({ action: 'ignored', reason: 'profile-id-missing' });
     return dispatch('public-profile-cached', onPublicProfileCached, profile);
   }
 
   function paused(reason) {
     if (disposed) return;
-    status('paused', reason || 'VRCX 已暫停相關事件流程');
+    pausedReason = reason || 'VRCX 已暫停相關事件流程';
+    status('paused', pausedReason);
   }
 
   function dispose() {
     disposed = true;
     activeLocation = '';
+    pausedReason = '';
     status('disposed', 'VRCX native pipeline adapter disposed');
   }
 
