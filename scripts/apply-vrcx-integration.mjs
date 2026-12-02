@@ -236,7 +236,7 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
   [
     "import * as workerTimers from 'worker-timers';",
     "import * as workerTimers from 'worker-timers';\n" +
-    "import { onAutoGuardVrcxRoomCommitted, onAutoGuardVrcxPlayerRemoved, setAutoGuardVrcxPipelinePaused } from '../autoguard/vrcxRoomRuntime.js';\n" +
+    "import { onAutoGuardVrcxRoomCommitted, onAutoGuardVrcxPlayerCommitted, onAutoGuardVrcxPlayerRemoved, setAutoGuardVrcxPipelinePaused } from '../autoguard/vrcxRoomRuntime.js';\n" +
     "import { setAutoGuardPipelineStatus } from '../autoguard/dashboardStore.js';",
     "attach AutoGuard to VRCX game-log coordinator"
   ],
@@ -313,7 +313,14 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "            void onAutoGuardVrcxRoomCommitted(\n" +
     "                locationStore.lastLocation.location,\n" +
     "                [...locationStore.lastLocation.playerList.values()]\n" +
-    "            );",
+    "            );\n" +
+    "            // Dispatch the exact newcomer immediately; the roster snapshot remains a recovery path.\n" +
+    "            void onAutoGuardVrcxPlayerCommitted({\n" +
+    "                userId,\n" +
+    "                displayName: gameLog.displayName || userMap.displayName || '',\n" +
+    "                location: locationStore.lastLocation.location,\n" +
+    "                timestamp: Date.parse(gameLog.dt)\n" +
+    "            });",
     "forward VRCX committed player joins"
   ],
   [
