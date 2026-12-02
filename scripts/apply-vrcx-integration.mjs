@@ -441,16 +441,16 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "                    console.log('Fetching user from gameLog:', userId);\n" +
     "                }\n" +
     "                userRequest.getUser({ userId });\n" +
-    "                if (!userStore.cachedProfiles.has(userId)) {\n" +
-    "                    userRequest.getPublicProfile({ userId });\n" +
-    "                }\n" +
+    "                userRequest.getPublicProfile({ userId });\n" +
     "            }",
     "            } else if (userId) {\n" +
     "                if (AppDebug.debugGameLog || AppDebug.debugWebRequests) {\n" +
     "                    console.log('Fetching user from gameLog:', userId);\n" +
     "                }\n" +
     "                userRequest.getUser({ userId });\n" +
-    "                userRequest.getPublicProfile({ userId });\n" +
+    "                if (!userStore.cachedProfiles.has(userId)) {\n" +
+    "                    userRequest.getPublicProfile({ userId });\n" +
+    "                }\n" +
     "            } else {\n" +
     "                console.warn('[VRCX AutoGuard] Player join has no resolved User ID yet:', gameLog.displayName);\n" +
     "            }",
