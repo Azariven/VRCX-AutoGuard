@@ -361,4 +361,66 @@ await patchFile("src/coordinators/locationCoordinator.js", [
   ]
 ]);
 
+
+
+await patchFile("src/coordinators/userCoordinator.js", [
+  [
+    "import { onAutoGuardVrcxProfileCached } from '../autoguard/vrcxRoomRuntime.js';",
+    "import { onAutoGuardVrcxProfileCached, onAutoGuardVrcxPlayerCommitted } from '../autoguard/vrcxRoomRuntime.js';\n" +
+    "import { resolvePendingVrcxPlayerIdentity } from '../autoguard/vrcxPlayerIdentityBridge.js';",
+    "connect late VRCX user identity resolution"
+  ],
+  [
+    "    // add user ref to playerList, friendList, photonLobby, photonLobbyCurrent\n    const playerListRef = locationStore.lastLocation.playerList.get(ref.id);",
+    "    // add user ref to playerList, friendList, photonLobby, photonLobbyCurrent\n" +
+    "    // A Game Log join can precede VRCX identity resolution. Re-key only an exact, unique match.\n" +
+    "    resolvePendingVrcxPlayerIdentity({\n" +
+    "        playerList: locationStore.lastLocation.playerList,\n" +
+    "        friendList: locationStore.lastLocation.friendList,\n" +
+    "        userId: ref.id,\n" +
+    "        displayName: ref.displayName,\n" +
+    "        isFriend: friendStore.friends.has(ref.id)\n" +
+    "    });\n" +
+    "    const playerListRef = locationStore.lastLocation.playerList.get(ref.id);",
+    "recover a room row after VRCX resolves its user ID"
+  ],
+  [
+    "    if (ref.state === 'online') {",
+    "    // applyUser is the authoritative point where a late player identity becomes available.\n" +
+    "    const committedRoomPlayer = locationStore.lastLocation.playerList.get(ref.id);\n" +
+    "    if (committedRoomPlayer && locationStore.lastLocation.location) {\n" +
+    "        void onAutoGuardVrcxPlayerCommitted({\n" +
+    "            userId: ref.id,\n" +
+    "            displayName: ref.displayName,\n" +
+    "            location: locationStore.lastLocation.location,\n" +
+    "            timestamp: committedRoomPlayer.joinTime || Date.now()\n" +
+    "        });\n" +
+    "    }\n" +
+    "    if (ref.state === 'online') {",
+    "redispatch player when VRCX applies resolved user"
+  ]
+]);
+
+await patchFile("src/coordinators/gameLogCoordinator.js", [
+  [
+    "            } else {\n" +
+    "                if (AppDebug.debugGameLog || AppDebug.debugWebRequests) {\n" +
+    "                    console.log('Fetching user from gameLog:', userId);\n" +
+    "                }\n" +
+    "                userRequest.getUser({ userId });\n" +
+    "                userRequest.getPublicProfile({ userId });\n" +
+    "            }",
+    "            } else if (userId) {\n" +
+    "                if (AppDebug.debugGameLog || AppDebug.debugWebRequests) {\n" +
+    "                    console.log('Fetching user from gameLog:', userId);\n" +
+    "                }\n" +
+    "                userRequest.getUser({ userId });\n" +
+    "                userRequest.getPublicProfile({ userId });\n" +
+    "            } else {\n" +
+    "                console.warn('[VRCX AutoGuard] Player join has no resolved User ID yet:', gameLog.displayName);\n" +
+    "            }",
+    "avoid invalid VRCX API requests for an unresolved player ID"
+  ]
+]);
+
 console.log("VRCX AutoGuard integration applied to " + root);
