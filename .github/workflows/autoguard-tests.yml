@@ -29,7 +29,7 @@ jobs:
       - name: Copy AutoGuard modules and validate integration
         run: |
           mkdir -p vrcx-source/src/autoguard
-          cp src/autoguard/core.js src/autoguard/accountRiskAssessment.js src/autoguard/profileThreatGuard.js src/autoguard/dashboardStore.js src/autoguard/worldFocusedScanner.js src/autoguard/roomRuntime.js src/autoguard/vrcxRoomRuntime.js src/autoguard/vrcxNativePipeline.js src/autoguard/friendReviewPolicy.js src/autoguard/friendReviewRuntime.js src/autoguard/socialSignalPolicy.js vrcx-source/src/autoguard/
+          cp src/autoguard/core.js src/autoguard/whitelistTools.js src/autoguard/accountRiskAssessment.js src/autoguard/profileThreatGuard.js src/autoguard/dashboardStore.js src/autoguard/worldFocusedScanner.js src/autoguard/roomRuntime.js src/autoguard/vrcxRoomRuntime.js src/autoguard/vrcxNativePipeline.js src/autoguard/vrcxPlayerIdentityBridge.js src/autoguard/friendReviewPolicy.js src/autoguard/friendReviewRuntime.js src/autoguard/socialSignalPolicy.js vrcx-source/src/autoguard/
           mkdir -p vrcx-source/src/views/AutoGuard
           cp ui/AutoGuardDashboard.vue vrcx-source/src/views/AutoGuard/AutoGuard.vue
           node scripts/apply-vrcx-integration.mjs vrcx-source
@@ -83,7 +83,7 @@ jobs:
           git -C vrcx-source config core.autocrlf false
           git -C vrcx-source reset --hard HEAD
           New-Item -ItemType Directory -Force vrcx-source/src/autoguard | Out-Null
-          Copy-Item src/autoguard/core.js, src/autoguard/accountRiskAssessment.js, src/autoguard/profileThreatGuard.js, src/autoguard/dashboardStore.js, src/autoguard/worldFocusedScanner.js, src/autoguard/roomRuntime.js, src/autoguard/vrcxRoomRuntime.js, src/autoguard/vrcxNativePipeline.js, src/autoguard/friendReviewPolicy.js, src/autoguard/friendReviewRuntime.js, src/autoguard/socialSignalPolicy.js -Destination vrcx-source/src/autoguard/
+          Copy-Item src/autoguard/core.js, src/autoguard/whitelistTools.js, src/autoguard/accountRiskAssessment.js, src/autoguard/profileThreatGuard.js, src/autoguard/dashboardStore.js, src/autoguard/worldFocusedScanner.js, src/autoguard/roomRuntime.js, src/autoguard/vrcxRoomRuntime.js, src/autoguard/vrcxNativePipeline.js, src/autoguard/vrcxPlayerIdentityBridge.js, src/autoguard/friendReviewPolicy.js, src/autoguard/friendReviewRuntime.js, src/autoguard/socialSignalPolicy.js -Destination vrcx-source/src/autoguard/
           New-Item -ItemType Directory -Force vrcx-source/src/views/AutoGuard | Out-Null
           Copy-Item ui/AutoGuardDashboard.vue -Destination vrcx-source/src/views/AutoGuard/AutoGuard.vue
           node scripts/apply-vrcx-integration.mjs vrcx-source
@@ -122,14 +122,14 @@ jobs:
           if-no-files-found: error
 
   publish-release:
-    if: "github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: publish Build 94')"
+    if: "github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: publish Build 95')"
     needs: [unit-tests, vrcx-integration, vrcx-windows-app]
     runs-on: windows-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: preview-2026.12.01-build94
+      RELEASE_TAG: preview-2026.12.02-build95
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -156,7 +156,7 @@ jobs:
           }
 
           $guide = @"
-          # VRCX AutoGuard Preview Build 94
+          # VRCX AutoGuard Preview Build 95
 
           ## 繁體中文
 
@@ -175,7 +175,7 @@ jobs:
 
           ### 防護行為
           - 可疑 Bio／Bio Link 命中指定網域後，會另行取得一次公開個人檔案確認；第二次未命中、資料失敗或 ID 不符時不封鎖。
-          - 白名單仍接受檢查；只有防護已啟用、第二次確認命中且預覽模式關閉時，才可覆蓋白名單。
+          - 正式白名單完全豁免自動房間掃描、社交檔案檢查、好友審核提醒與封鎖；待確認候選仍正常掃描，手動確認後才正式加入白名單。
           - 預覽模式預設開啟，命中只記錄，不送出封鎖請求。
 
           ### 安裝
@@ -189,7 +189,7 @@ jobs:
           此版本通過 AutoGuard 單元測試、VRCX 原生協調器整合套用、與未修改上游版本的型別診斷比較、VRCX 前端建置，以及 Windows x64 Electron 核心與安裝包建置。CI 成功不等於已在使用者的 VRChat 工作階段完成現場驗證。
 
           ### 版本資訊
-          - 日期：2026-12-01
+          - 日期：2026-12-02
           - 平台：Windows x64
           - AutoGuard 原始碼 commit：$env:GITHUB_SHA
           - 上游 VRCX commit：e878bba870bc8aeee5bed532bb9dd95334fb4dea
@@ -213,7 +213,7 @@ jobs:
 
           ### Protection behavior
           - A suspicious Bio/Bio Link match requires a separate second public-profile fetch; no block is sent if the second result no longer matches, the request fails, or the returned ID differs.
-          - Whitelisted users are still checked; a whitelist override is possible only when protection is enabled, the second fetch confirms the match, and Preview Only is disabled.
+          - Formally whitelisted users are exempt from automatic room scanning, social-profile checks, friend-review reminders/actions, and blocking. Pending candidates remain eligible for scanning until manually approved.
           - Preview Only is enabled by default and records matches without sending block requests.
 
           ### Installation
@@ -227,7 +227,7 @@ jobs:
           This build passed AutoGuard unit tests, native VRCX coordinator integration, type-diagnostic comparison against unmodified upstream VRCX, renderer build, and Windows x64 Electron core and installer builds. CI success does not constitute live testing in the user's VRChat session.
 
           ### Build information
-          - Date: 2026-12-01
+          - Date: 2026-12-02
           - Platform: Windows x64
           - AutoGuard source commit: $env:GITHUB_SHA
           - Upstream VRCX commit: e878bba870bc8aeee5bed532bb9dd95334fb4dea
@@ -235,17 +235,17 @@ jobs:
           Set-Content -Path "release-assets/README-Install.md" -Value $guide -Encoding utf8
 
           $notes = @"
-          # VRCX AutoGuard Preview Build 94
+          # VRCX AutoGuard Preview Build 95
 
           ## 繁體中文
-          Build 94 把 AutoGuard 改成 VRCX 原生協調器流程的下游處理模組。VRCX 先更新自己的房間與玩家名單，再把相同的正規化資料送入 AutoGuard；公開個人檔案則在 VRCX 寫入 cachedProfiles 後才交由 AutoGuard 掃描。移除了獨立 Vue Store watcher，不再旁路監聽 locationStore，也不會為一般掃描重複下載公開檔案。只有首次 Bio／Bio Link 命中時，才會為第二次確認另行取得公開檔案。
+          Build 95 把 AutoGuard 改成 VRCX 原生協調器流程的下游處理模組。VRCX 先更新自己的房間與玩家名單，再把相同的正規化資料送入 AutoGuard；公開個人檔案則在 VRCX 寫入 cachedProfiles 後才交由 AutoGuard 掃描。移除了獨立 Vue Store watcher，不再旁路監聽 locationStore，也不會為一般掃描重複下載公開檔案。只有首次 Bio／Bio Link 命中時，才會為第二次確認另行取得公開檔案。
 
           VRCX Game Log 停用時，AutoGuard 會標示管線暫停並停止房間掃描，不會繞過 VRCX 的程序。VRCX 同房間名單被視為權威快照：名單移除的玩家會離開追蹤，但已完成的同房間掃描狀態不會因重同步而歸零。
 
           本版亦修正初始 Game Log 還原時，唯一一筆 Location 記錄位於資料庫索引 0 會被忽略的情況。加入原生管線、玩家快照移除、同房間重複提交等測試。預覽模式預設開啟。
 
           ## English
-          Build 94 makes AutoGuard a downstream processor in VRCX's native coordinator pipeline. VRCX updates its own room and player roster first, then forwards the same normalized data into AutoGuard. Public profiles are forwarded only after VRCX writes them to cachedProfiles. The parallel Vue Store watcher was removed; AutoGuard no longer polls locationStore or downloads duplicate public profiles for ordinary scans. A separate fetch is used only for second-pass confirmation after an initial Bio/Bio Link match.
+          Build 95 makes AutoGuard a downstream processor in VRCX's native coordinator pipeline. VRCX updates its own room and player roster first, then forwards the same normalized data into AutoGuard. Public profiles are forwarded only after VRCX writes them to cachedProfiles. The parallel Vue Store watcher was removed; AutoGuard no longer polls locationStore or downloads duplicate public profiles for ordinary scans. A separate fetch is used only for second-pass confirmation after an initial Bio/Bio Link match.
 
           When VRCX Game Log is disabled, AutoGuard marks the pipeline as paused and stops room scanning instead of bypassing VRCX's process. VRCX's same-room roster is authoritative: removed players leave tracking while completed scans in the same room are preserved across roster synchronization.
 
@@ -291,7 +291,7 @@ jobs:
           )
           $ghArgs = @("release", "create", $env:RELEASE_TAG) + $releaseAssets + @(
             "--target", $env:GITHUB_SHA,
-            "--title", "VRCX AutoGuard Preview Build 94",
+            "--title", "VRCX AutoGuard Preview Build 95",
             "--notes-file", "release-assets/RELEASE-NOTES.md",
             "--prerelease"
           )

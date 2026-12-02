@@ -237,7 +237,8 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "import * as workerTimers from 'worker-timers';",
     "import * as workerTimers from 'worker-timers';\n" +
     "import { onAutoGuardVrcxRoomCommitted, onAutoGuardVrcxPlayerCommitted, onAutoGuardVrcxPlayerRemoved, setAutoGuardVrcxPipelinePaused } from '../autoguard/vrcxRoomRuntime.js';\n" +
-    "import { setAutoGuardPipelineStatus } from '../autoguard/dashboardStore.js';",
+    "import { setAutoGuardPipelineStatus } from '../autoguard/dashboardStore.js';\n" +
+    "import { rememberPendingVrcxPlayerIdentity, forgetPendingVrcxPlayerIdentity } from '../autoguard/vrcxPlayerIdentityBridge.js';",
     "attach AutoGuard to VRCX game-log coordinator"
   ],
   [
@@ -249,6 +250,18 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "    }\n" +
     "    setAutoGuardPipelineStatus({ status: 'connected', reason: '已接上 VRCX 玩家名單還原流程' });",
     "follow VRCX player-list restore lifecycle"
+  ],
+  [
+    "    if (data.length === 0) {\n        return;\n    }",
+    "    if (data.length === 0) {\n" +
+    "        // Resume from VRCX's already-committed room even when no Game Log rows are persisted yet.\n" +
+    "        void onAutoGuardVrcxRoomCommitted(\n" +
+    "            locationStore.lastLocation.location,\n" +
+    "            [...locationStore.lastLocation.playerList.values()]\n" +
+    "        );\n" +
+    "        return;\n" +
+    "    }",
+    "resume the current VRCX room when the Game Log database is empty"
   ],
   [
     "    let length = 0;",
@@ -307,22 +320,52 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
   ],
   [
     "            locationStore.lastLocation.playerList.set(userId, userMap);",
+    "            if (!userId && gameLog.displayName) {\n" +
+    "                rememberPendingVrcxPlayerIdentity({\n" +
+    "                    displayName: gameLog.displayName,\n" +
+    "                    location: locationStore.lastLocation.location,\n" +
+    "                    joinTime\n" +
+    "                });\n" +
+    "            }\n" +
     "            locationStore.lastLocation.playerList.set(userId, userMap);\n" +
-    "            // Forward the normalized player record only after VRCX has stored it.\n" +
+    "            // Reconcile the full canonical VRCX room roster after every join.\n" +
+    "            // This also recovers if the first room-transition event arrived late.\n" +
+    "            void onAutoGuardVrcxRoomCommitted(\n" +
+    "                locationStore.lastLocation.location,\n" +
+    "                [...locationStore.lastLocation.playerList.values()]\n" +
+    "            );\n" +
+    "            // Dispatch the exact newcomer immediately; the roster snapshot remains a recovery path.\n" +
     "            void onAutoGuardVrcxPlayerCommitted({\n" +
     "                userId,\n" +
-    "                displayName: gameLog.displayName || '',\n" +
+    "                displayName: gameLog.displayName || userMap.displayName || '',\n" +
     "                location: locationStore.lastLocation.location,\n" +
-    "                timestamp: joinTime\n" +
+    "                timestamp: Date.parse(gameLog.dt)\n" +
     "            });",
     "forward VRCX committed player joins"
+  ],
+  [
+    "            const ref = userStore.cachedUsers.get(userId);\n            if (!userId) {",
+    "            const ref = userStore.cachedUsers.get(userId);\n" +
+    "            // A cached VRCX User does not guarantee its Public Profile is cached.\n" +
+    "            // Request only the missing profile through VRCX's own API/cache path.\n" +
+    "            if (userId && userId !== userStore.currentUser.id && typeof ref !== 'undefined' && !userStore.cachedProfiles.has(userId)) {\n" +
+    "                void userRequest.getPublicProfile({ userId }).catch((error) => {\n" +
+    "                    console.warn('[VRCX AutoGuard] Could not load missing room-player profile:', userId, error);\n" +
+    "                });\n" +
+    "            }\n" +
+    "            if (!userId) {",
+    "request a missing public profile for an already-cached VRCX user"
   ],
   [
     "        case 'player-left':\n            const ref1 = locationStore.lastLocation.playerList.get(userId);",
     "        case 'player-left':\n" +
     "            // Notify the scanner through the same VRCX leave-event path, even if its local row is already absent.\n" +
     "            void onAutoGuardVrcxPlayerRemoved(userId, Date.parse(gameLog.dt));\n" +
-    "            const ref1 = locationStore.lastLocation.playerList.get(userId);",
+    "            const ref1 = locationStore.lastLocation.playerList.get(userId);\n" +
+    "            // Clear a pending identity only when VRCX's unresolved row matches the leaving player exactly.\n" +
+    "            if (ref1 && !String(ref1.userId || '').trim() && ref1.displayName === gameLog.displayName) {\n" +
+    "                forgetPendingVrcxPlayerIdentity({ displayName: ref1.displayName, location: locationStore.lastLocation.location, joinTime: ref1.joinTime });\n" +
+    "            }",
     "forward VRCX player leave events before local-row short circuit"
   ]
 ]);
@@ -331,7 +374,8 @@ await patchFile("src/coordinators/locationCoordinator.js", [
   [
     "import { useVrStore } from '../stores/vr';",
     "import { useVrStore } from '../stores/vr';\n" +
-    "import { onAutoGuardVrcxRoomCommitted } from '../autoguard/vrcxRoomRuntime.js';",
+    "import { onAutoGuardVrcxRoomCommitted } from '../autoguard/vrcxRoomRuntime.js';\n" +
+    "import { clearPendingVrcxPlayerIdentities } from '../autoguard/vrcxPlayerIdentityBridge.js';",
     "connect VRCX room-reset coordinator to AutoGuard"
   ],
   [
@@ -350,8 +394,81 @@ await patchFile("src/coordinators/locationCoordinator.js", [
     "        friendList: new Map()\n" +
     "    });\n" +
     "    // VRCX has committed the leave/travel reset to its canonical location store.\n" +
+    "    clearPendingVrcxPlayerIdentities();\n" +
     "    void onAutoGuardVrcxRoomCommitted('', []);",
     "clear AutoGuard when VRCX commits room reset"
+  ]
+]);
+
+
+
+await patchFile("src/coordinators/userCoordinator.js", [
+  [
+    "import { onAutoGuardVrcxProfileCached } from '../autoguard/vrcxRoomRuntime.js';",
+    "import { onAutoGuardVrcxProfileCached, onAutoGuardVrcxPlayerCommitted } from '../autoguard/vrcxRoomRuntime.js';\n" +
+    "import { rememberPendingVrcxPlayerIdentity, resolvePendingVrcxPlayerIdentity } from '../autoguard/vrcxPlayerIdentityBridge.js';",
+    "connect late VRCX user identity resolution"
+  ],
+  [
+    "    // add user ref to playerList, friendList, photonLobby, photonLobbyCurrent\n    const playerListRef = locationStore.lastLocation.playerList.get(ref.id);",
+    "    // add user ref to playerList, friendList, photonLobby, photonLobbyCurrent\n" +
+    "    // A Game Log join can precede VRCX identity resolution. Re-key only an exact, unique match.\n" +
+    "    const resolvedPendingRoomPlayer = resolvePendingVrcxPlayerIdentity({\n" +
+    "        playerList: locationStore.lastLocation.playerList,\n" +
+    "        friendList: locationStore.lastLocation.friendList,\n" +
+    "        location: locationStore.lastLocation.location,\n" +
+    "        userId: ref.id,\n" +
+    "        displayName: ref.displayName,\n" +
+    "        isFriend: friendStore.friends.has(ref.id)\n" +
+    "    });\n" +
+    "    // If Photon resolved a previously ID-less room join, request its profile through VRCX.\n" +
+    "    // applyPublicProfile will populate cachedProfiles and emit the normal AutoGuard event.\n" +
+    "    if (resolvedPendingRoomPlayer && ref.id !== userStore.currentUser.id && !userStore.cachedProfiles.has(ref.id)) {\n" +
+    "        void userRequest.getPublicProfile({ userId: ref.id }).catch((error) => {\n" +
+    "            console.warn('[VRCX AutoGuard] Could not load profile for resolved room player:', ref.id, error);\n" +
+    "        });\n" +
+    "    }\n" +
+    "    const playerListRef = locationStore.lastLocation.playerList.get(ref.id);",
+    "recover a room row after VRCX resolves its user ID"
+  ],
+  [
+    "    if (ref.state === 'online') {",
+    "    // applyUser is the authoritative point where a late player identity becomes available.\n" +
+    "    const committedRoomPlayer = locationStore.lastLocation.playerList.get(ref.id);\n" +
+    "    if (committedRoomPlayer && locationStore.lastLocation.location) {\n" +
+    "        void onAutoGuardVrcxPlayerCommitted({\n" +
+    "            userId: ref.id,\n" +
+    "            displayName: ref.displayName,\n" +
+    "            location: locationStore.lastLocation.location,\n" +
+    "            timestamp: committedRoomPlayer.joinTime || Date.now()\n" +
+    "        });\n" +
+    "    }\n" +
+    "    if (ref.state === 'online') {",
+    "redispatch player when VRCX applies resolved user"
+  ]
+]);
+
+await patchFile("src/coordinators/gameLogCoordinator.js", [
+  [
+    "            } else {\n" +
+    "                if (AppDebug.debugGameLog || AppDebug.debugWebRequests) {\n" +
+    "                    console.log('Fetching user from gameLog:', userId);\n" +
+    "                }\n" +
+    "                userRequest.getUser({ userId });\n" +
+    "                userRequest.getPublicProfile({ userId });\n" +
+    "            }",
+    "            } else if (userId) {\n" +
+    "                if (AppDebug.debugGameLog || AppDebug.debugWebRequests) {\n" +
+    "                    console.log('Fetching user from gameLog:', userId);\n" +
+    "                }\n" +
+    "                userRequest.getUser({ userId });\n" +
+    "                if (!userStore.cachedProfiles.has(userId)) {\n" +
+    "                    userRequest.getPublicProfile({ userId });\n" +
+    "                }\n" +
+    "            } else {\n" +
+    "                console.warn('[VRCX AutoGuard] Player join has no resolved User ID yet:', gameLog.displayName);\n" +
+    "            }",
+    "avoid invalid VRCX API requests for an unresolved player ID"
   ]
 ]);
 

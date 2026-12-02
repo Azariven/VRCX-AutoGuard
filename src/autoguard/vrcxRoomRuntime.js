@@ -98,6 +98,10 @@ export function onAutoGuardVrcxProfileCached(profile) {
 
 export function setAutoGuardVrcxPipelinePaused(reason) {
     vrcxPipeline.paused(reason);
+    // Invalidate the active room session so in-flight inspections cannot enforce after pause.
+    if (roomRuntime) {
+        void roomRuntime.onRoomChanged('', []);
+    }
 }
 
 export function getAutoGuardRoomRuntimeStats() {

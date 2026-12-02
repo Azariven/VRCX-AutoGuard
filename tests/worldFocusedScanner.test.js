@@ -16,15 +16,17 @@ test('scans a current-world player once and ignores repeat join events', async (
   assert.deepEqual(calls, [id(1)]);
 });
 
-test('whitelisted players are still scanned so confirmed matches can be evaluated', async () => {
+test('formal whitelist players are excluded from automatic scanning', async () => {
   let calls = 0;
   const scanner = createWorldFocusedScanner({
     getWhitelist: () => [id(2)], getProfile: userId => ({ id: userId }),
-    inspectProfile: async () => { calls++; return { action: 'whitelisted' }; }
+    inspectProfile: async () => { calls++; return { action: 'no-match' }; }
   });
   scanner.enterWorld({ currentLocation: 'private', currentUserId: id(99) });
-  await scanner.playerJoined({ userId: id(2) });
-  assert.equal(calls, 1);
+  const result = await scanner.playerJoined({ userId: id(2) });
+  assert.equal(result.action, 'whitelisted');
+  assert.equal(scanner.getStats().present, 0);
+  assert.equal(calls, 0);
 });
 
 test('recent friend-added timestamp is recognized only when the friend enters the world', async () => {
@@ -207,4 +209,139 @@ test('same-room VRCX roster snapshots remove occupants no longer present', async
     event.userId === second &&
     event.reason === 'authoritative-vrcx-roster-snapshot'
   ));
+});
+
+
+test('formal whitelist players are excluded from room roster and join scanning', async () => {
+  const first = id(70);
+  const trusted = id(71);
+  const calls = [];
+  const events = [];
+  const scanner = createWorldFocusedScanner({
+    inspectProfile: async profile => { calls.push(profile.id); return { action: 'no-match' }; },
+    getProfile: id => ({ id, bio: '' }),
+    getWhitelist: () => [trusted],
+    onEvent: event => events.push(event)
+  });
+
+  scanner.enterWorld({
+    currentLocation: 'wrld_whitelist:instance',
+    currentUserId: id(99),
+    players: [{ userId: first }, { userId: trusted }]
+  });
+  assert.equal(scanner.getStats().present, 1);
+  await scanner.scanInitialRoster();
+  assert.deepEqual(calls, [first]);
+
+  const joined = await scanner.playerJoined({ userId: trusted, displayName: 'Trusted' });
+  assert.equal(joined.action, 'whitelisted');
+  assert.equal(scanner.getStats().present, 1);
+  assert.deepEqual(calls, [first]);
+  assert.ok(events.some(event => event.action === 'whitelisted-skipped' && event.userId === trusted));
+});
+
+
+test('same-room roster reconciliation immediately scans each newly discovered member only', async () => {
+  const calls = [];
+  const first = id(31), newcomerA = id(32), newcomerB = id(33);
+  const scanner = createWorldFocusedScanner({
+    getProfile: userId => ({ id: userId, bio: '' }),
+    inspectProfile: async profile => { calls.push(profile.id); return { action: 'no-match' }; }
+  });
+  scanner.enterWorld({
+    currentLocation: 'wrld_live_roster:instance',
+    currentUserId: id(99),
+    players: [{ userId: first }]
+  });
+  await scanner.scanInitialRoster();
+  const result = await scanner.syncRoster([
+    { userId: first },
+    { userId: newcomerA },
+    { userId: newcomerB }
+  ]);
+  assert.equal(result.added, 2);
+  assert.deepEqual(calls, [first, newcomerA, newcomerB]);
+  assert.equal(scanner.getStats().scanned, 3);
+});
+
+
+test('passes a live session guard to async profile inspection', async () => {
+  let isCurrent;
+  const scanner = createWorldFocusedScanner({
+    getProfile: userId => ({ id: userId, bio: '' }),
+    inspectProfile: async (_profile, _selfId, context) => {
+      isCurrent = context.isCurrent;
+      scanner.enterWorld({ currentLocation: 'wrld_next:instance', currentUserId: id(99) });
+      return { action: 'no-match' };
+    }
+  });
+  scanner.enterWorld({ currentLocation: 'wrld_before:instance', currentUserId: id(99) });
+  const result = await scanner.playerJoined({ userId: id(88), timestamp: 8800 });
+  assert.equal(typeof isCurrent, 'function');
+  assert.equal(isCurrent(), false);
+  assert.equal(result.action, 'stale-session');
+  assert.equal(scanner.getStats().scanned, 0);
+});
+
+
+test('a player re-entering the same room gets a new scan generation', async () => {
+  const target = id(89);
+  const resolvers = [];
+  const guards = [];
+  const calls = [];
+  const scanner = createWorldFocusedScanner({
+    getProfile: userId => ({ id: userId, bio: '' }),
+    inspectProfile: async profile => {
+      calls.push(profile.id);
+      return new Promise(resolve => resolvers.push(resolve));
+    }
+  });
+  scanner.enterWorld({ currentLocation: 'wrld_reentry:instance', currentUserId: id(99) });
+
+  const first = scanner.playerJoined({ userId: target, timestamp: 1000 });
+  await Promise.resolve();
+  await scanner.playerLeft(target, 1100);
+  const second = scanner.playerJoined({ userId: target, timestamp: 1200 });
+  await Promise.resolve();
+
+  assert.deepEqual(calls, [target, target]);
+  resolvers[0]({ action: 'no-match' });
+  resolvers[1]({ action: 'no-match' });
+  await Promise.all([first, second]);
+  assert.equal(scanner.getStats().scanned, 1);
+  assert.equal(scanner.getStats().present, 1);
+});
+
+
+test('a stale failed scan cannot overwrite the retry for a re-entered player', async () => {
+  const target = id(90);
+  let profile = { id: target, bio: '' };
+  let rejectOldScan;
+  let calls = 0;
+  const scanner = createWorldFocusedScanner({
+    getProfile: () => profile,
+    inspectProfile: async () => {
+      calls++;
+      if (calls === 1) {
+        return new Promise((_resolve, reject) => { rejectOldScan = reject; });
+      }
+      return { action: 'no-match' };
+    }
+  });
+  scanner.enterWorld({ currentLocation: 'wrld_retry_reentry:instance', currentUserId: id(99) });
+
+  const oldScan = scanner.playerJoined({ userId: target, timestamp: 1000 });
+  await Promise.resolve();
+  await scanner.playerLeft(target, 1100);
+  profile = null;
+  const newJoin = await scanner.playerJoined({ userId: target, timestamp: 1200 });
+  assert.equal(newJoin.action, 'awaiting-profile');
+
+  rejectOldScan(new Error('old scan failed after re-entry'));
+  await oldScan;
+  profile = { id: target, bio: '' };
+  const retried = await scanner.profileAvailable(target);
+  assert.equal(retried.action, 'no-match');
+  assert.equal(calls, 2);
+  assert.equal(scanner.getStats().scanned, 1);
 });

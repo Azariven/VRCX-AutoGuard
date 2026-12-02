@@ -103,3 +103,41 @@ test('failed AutoGuard callbacks are contained and do not escape into VRCX', asy
     assert.equal(errors[0].error.message, 'scanner unavailable');
     assert.equal(errors[0].context.action, 'room-committed');
 });
+
+
+test('paused Game Log pipeline rejects player/profile events until a room snapshot resumes it', async () => {
+    const joins = [];
+    const profiles = [];
+    const rooms = [];
+    const pipeline = createVrcxNativePipeline({
+        onRoomCommitted: async (location, players) => rooms.push({ location, players }),
+        onPlayerCommitted: async player => joins.push(player),
+        onPublicProfileCached: async profile => profiles.push(profile)
+    });
+
+    await pipeline.roomCommitted('wrld_pause:instance', []);
+    pipeline.paused('VRCX Game Log disabled');
+
+    const pausedJoin = await pipeline.playerCommitted({ userId: 'usr_paused' });
+    const pausedProfile = await pipeline.publicProfileCached({ id: 'usr_paused', bio: '' });
+    const pausedLeave = await pipeline.playerRemoved('usr_paused');
+    await pipeline.roomCommitted('', []);
+    const stillPausedAfterReset = await pipeline.playerCommitted({ userId: 'usr_still_paused' });
+
+    assert.equal(pausedJoin.action, 'paused');
+    assert.equal(stillPausedAfterReset.action, 'paused');
+    assert.equal(pausedProfile.action, 'paused');
+    assert.equal(pausedLeave.action, 'paused');
+    assert.equal(joins.length, 0);
+    assert.equal(profiles.length, 0);
+
+    await pipeline.roomCommitted('wrld_pause:instance', [{ userId: 'usr_resumed' }]);
+    await pipeline.playerCommitted({ userId: 'usr_resumed' });
+    await pipeline.publicProfileCached({ id: 'usr_resumed', bio: '' });
+
+    assert.equal(rooms.length, 3);
+    assert.equal(rooms[1].location, '');
+    assert.equal(joins.length, 1);
+    assert.equal(profiles.length, 1);
+    assert.equal(joins[0].userId, 'usr_resumed');
+});

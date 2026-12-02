@@ -4,9 +4,10 @@ import { useLocationStore, useUserStore } from '../stores';
 import { parseLocation } from '../shared/utils';
 import { toast } from 'vue-sonner';
 import {
-  completeAutoGuardFriendReview, getAutoGuardFriendReviewActions, initAutoGuardStore,
+  completeAutoGuardFriendReview, getAutoGuardFriendReviewActions, getAutoGuardWhitelist, initAutoGuardStore,
   recordAutoGuardEvent, useAutoGuardDashboardState
 } from './dashboardStore.js';
+import { isFriendReviewWhitelisted } from './friendReviewPolicy.js';
 
 let timer = null;
 let processing = new Set();
@@ -24,6 +25,12 @@ export function startAutoGuardFriendReviewRuntime() {
       if (processing.has(action.userId)) continue;
       processing.add(action.userId);
       try {
+        if (isFriendReviewWhitelisted(action.userId, getAutoGuardWhitelist())) {
+          recordAutoGuardEvent({ action: 'friend-review-action-skipped', userId: action.userId,
+            reason: 'formal-whitelist-exemption' });
+          await completeAutoGuardFriendReview(action.userId, 'whitelisted');
+          continue;
+        }
         if (action.type === 'reminder') {
           recordAutoGuardEvent({ action: 'friend-review-reminder', userId: action.userId,
             displayName: action.displayName, reason: 'pending-for-30-minutes' });
@@ -60,6 +67,14 @@ export function startAutoGuardFriendReviewRuntime() {
         }, action.userId);
         recordAutoGuardEvent({ action: 'friend-review-warning-sent', userId: action.userId,
           reason: 'invite-message-sent-before-block' });
+        // Re-check after the asynchronous invite request: the user may have been
+        // added to the formal whitelist while the request was in flight.
+        if (isFriendReviewWhitelisted(action.userId, getAutoGuardWhitelist())) {
+          recordAutoGuardEvent({ action: 'friend-review-action-skipped', userId: action.userId,
+            reason: 'formal-whitelist-exemption-after-invite' });
+          await completeAutoGuardFriendReview(action.userId, 'whitelisted');
+          continue;
+        }
         await playerModerationRequest.sendPlayerModeration({ moderated: action.userId, type: 'block' });
         recordAutoGuardEvent({ action: 'blocked', userId: action.userId,
           reason: 'friend-review-timeout-after-warning' });

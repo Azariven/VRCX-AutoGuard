@@ -22,30 +22,49 @@ export function createWorldFocusedScanner({
   let location = '', selfId = '', session = 0;
   const present = new Map(), scanned = new Set(), friendAddedAt = new Map();
   const timeline = [], pending = new Map(), inFlight = new Map();
+  let nextPresenceToken = 0;
   const emit = event => onEvent({ at: new Date().toISOString(), ...event });
+  const isWhitelisted = id => getWhitelist().some(value => normalizeUserId(value) === id);
 
   async function scan(userId, reason) {
     const id = normalizeUserId(userId);
     if (!id || id === selfId || !present.has(id)) {
-      return { action: 'ignored', reason: 'not-in-world-or-whitelisted' };
+      return { action: 'ignored', reason: 'not-in-world' };
+    }
+    if (isWhitelisted(id)) {
+      pending.delete(id);
+      emit({ action: 'whitelisted-skipped', userId: id, reason: 'formal-whitelist-exemption' });
+      return { action: 'whitelisted', userId: id };
     }
     if (scanned.has(id)) return { action: 'already-scanned', userId: id };
-    if (inFlight.get(id) === session) return { action: 'scan-in-progress', userId: id };
+    const currentPresenceToken = present.get(id)?.__presenceToken;
+    const activeScan = inFlight.get(id);
+    if (activeScan?.session === session && activeScan?.presenceToken === currentPresenceToken) {
+      return { action: 'scan-in-progress', userId: id };
+    }
     const profile = getProfile(id);
     if (!profile) {
-      pending.set(id, { reason, session });
+      pending.set(id, { reason, session, presenceToken: currentPresenceToken });
       emit({ action: 'awaiting-profile', userId: id, reason });
       return { action: 'awaiting-profile', userId: id };
     }
     const scanSession = session;
+    const presenceToken = currentPresenceToken;
     pending.delete(id);
-    inFlight.set(id, scanSession);
+    inFlight.set(id, { session: scanSession, presenceToken });
     emit({ action: 'scan-started', userId: id, reason });
     try {
-      const result = await inspectProfile(profile, selfId, { reason, location, session });
-      if (scanSession !== session || !present.has(id)) return { action: 'stale-session', userId: id };
+      const result = await inspectProfile(profile, selfId, {
+        reason,
+        location,
+        session: scanSession,
+        presenceToken,
+        // Room and arrival generation must still match after async confirmation and queue waits.
+        isCurrent: () => scanSession === session && present.get(id)?.__presenceToken === presenceToken
+      });
+      if (scanSession !== session || present.get(id)?.__presenceToken !== presenceToken) return { action: 'stale-session', userId: id };
       if (result?.action === 'error' || result?.action === 'verification-error') {
-        pending.set(id, { reason, session, retry: true });
+        pending.set(id, { reason, session, presenceToken, retry: true });
         emit({
           action: 'scan-error',
           userId: id,
@@ -62,8 +81,8 @@ export function createWorldFocusedScanner({
       return result;
     } catch (error) {
       // A transient profile/API failure must not permanently mark this user scanned.
-      if (scanSession === session && present.has(id)) {
-        pending.set(id, { reason, session, retry: true });
+      if (scanSession === session && present.get(id)?.__presenceToken === presenceToken) {
+        pending.set(id, { reason, session, presenceToken, retry: true });
       }
       emit({
         action: 'scan-error',
@@ -73,13 +92,13 @@ export function createWorldFocusedScanner({
       });
       return { action: 'error', userId: id, error };
     } finally {
-      if (inFlight.get(id) === scanSession) inFlight.delete(id);
+      if (inFlight.get(id)?.session === scanSession && inFlight.get(id)?.presenceToken === presenceToken) inFlight.delete(id);
     }
   }
 
   async function profileAvailable(userId) {
     const id = normalizeUserId(userId), item = pending.get(id);
-    if (!item || item.session !== session || !present.has(id)) return { action: 'ignored' };
+    if (!item || item.session !== session || present.get(id)?.__presenceToken !== item.presenceToken) return { action: 'ignored' };
     return scan(id, item.reason);
   }
 
@@ -105,7 +124,12 @@ export function createWorldFocusedScanner({
         });
         continue;
       }
-      if (id !== selfId) present.set(id, { ...player, userId: id, joinedAt: player.joinedAt || Date.now() });
+      if (id !== selfId && !isWhitelisted(id)) present.set(id, {
+        ...player,
+        userId: id,
+        joinedAt: player.joinedAt || Date.now(),
+        __presenceToken: ++nextPresenceToken
+      });
     }
     emit({ action: 'world-entered', location, playerCount: present.size });
   }
@@ -135,7 +159,7 @@ export function createWorldFocusedScanner({
         });
         continue;
       }
-      if (id === selfId) continue;
+      if (id === selfId || isWhitelisted(id)) continue;
       snapshot.set(id, player);
     }
 
@@ -146,18 +170,22 @@ export function createWorldFocusedScanner({
       emit({ action: 'roster-player-removed', userId: id, reason: 'authoritative-vrcx-roster-snapshot' });
     }
 
+    const newlyPresent = [];
     for (const [id, player] of snapshot) {
       if (present.has(id)) {
-        present.set(id, { ...present.get(id), ...player, userId: id });
+        const existing = present.get(id);
+        present.set(id, { ...existing, ...player, userId: id, __presenceToken: existing.__presenceToken });
         continue;
       }
-      present.set(id, { ...player, userId: id, joinedAt: player.joinedAt || Date.now() });
+      newlyPresent.push({ ...player, userId: id });
       added++;
     }
 
-    const result = await scanInitialRoster();
+    // Recover missed joins without rescanning everyone already present.
+    const results = [];
+    for (const player of newlyPresent) results.push(await playerJoined(player));
     emit({ action: 'roster-synced', added, playerCount: present.size });
-    return { ...result, added, playerCount: present.size };
+    return { action: 'roster-scanned', count: results.length, results, added, playerCount: present.size };
   }
 
   function trim(now) {
@@ -175,7 +203,7 @@ export function createWorldFocusedScanner({
     if (!rapid && !massLeave) return;
     const reason = massLeave ? 'mass-departure' : 'rapid-room-churn';
     const candidates = [...present.entries()]
-      .filter(([id]) => !scanned.has(id))
+      .filter(([id]) => !scanned.has(id) && !isWhitelisted(id))
       .sort((a, b) => massLeave
         ? (b[1].joinedAt || 0) - (a[1].joinedAt || 0)
         : (a[1].joinedAt || 0) - (b[1].joinedAt || 0))
@@ -199,6 +227,10 @@ export function createWorldFocusedScanner({
       emit({ action: 'player-join-skipped', userId: id, reason: 'current-user' });
       return { action: 'ignored', reason: 'current-user' };
     }
+    if (isWhitelisted(id)) {
+      emit({ action: 'whitelisted-skipped', userId: id, reason: 'formal-whitelist-exemption' });
+      return { action: 'whitelisted', userId: id };
+    }
     if (present.has(id)) {
       // VRCX may replay an event while restoring the Game Log tail. Treat it
       // as the same occupant, not as a second arrival or churn signal.
@@ -206,7 +238,7 @@ export function createWorldFocusedScanner({
     }
     emit({ action: 'player-joined', userId: id, displayName: String(player.displayName || '') });
     const now = Number.isFinite(player.timestamp) ? player.timestamp : Date.now();
-    present.set(id, { ...player, joinedAt: now });
+    present.set(id, { ...player, joinedAt: now, __presenceToken: ++nextPresenceToken });
     timeline.push({ id, type: 'join', at: now }); trim(now);
     const addedAt = friendAddedAt.get(id);
     const recentFriend = Number.isFinite(addedAt) && now >= addedAt &&

@@ -43,7 +43,18 @@ export function createProfileThreatGuard({
 
     await ensureReady();
     const source = String(context.source || "profile-scan");
-    const whitelisted = isWhitelisted(userId);
+    if (isWhitelisted(userId)) {
+      const entry = {
+        action: "whitelisted",
+        userId,
+        displayName: String(profile?.displayName || ""),
+        source,
+        reason: "whitelist-exempt"
+      };
+      onLog(entry);
+      return entry;
+    }
+
     onScan({
       userId,
       displayName: String(profile?.displayName || ""),
@@ -54,7 +65,7 @@ export function createProfileThreatGuard({
     const initialSignals = detectProfileSignals(collectProfileText(profile), getEnabledDomains());
     if (!initialSignals.length) {
       const entry = {
-        action: whitelisted ? "whitelisted" : "no-match",
+        action: "no-match",
         userId,
         displayName: String(profile?.displayName || ""),
         source
@@ -64,7 +75,10 @@ export function createProfileThreatGuard({
     }
 
     if (blocked.has(userId)) return { action: "already-blocked", userId, signals: initialSignals };
-    if (inFlight.has(userId)) return inFlight.get(userId);
+    // A leave/re-entry in the same room is a new scan generation for this same user.
+    // Do not let the old generation's promise suppress the new arrival's inspection.
+    const inFlightKey = [userId, context.session ?? "", context.presenceToken ?? ""].join(":");
+    if (inFlight.has(inFlightKey)) return inFlight.get(inFlightKey);
 
     const task = (async () => {
       let confirmedProfile;
@@ -97,6 +111,34 @@ export function createProfileThreatGuard({
         return entry;
       }
 
+      // The player may leave or the room may change while the confirmation request is in flight.
+      // Do not enforce a match for a player who is no longer part of this scan session.
+      if (typeof context.isCurrent === "function" && !context.isCurrent()) {
+        const entry = {
+          action: "stale-session",
+          userId,
+          displayName: String(confirmedProfile.displayName || profile?.displayName || ""),
+          source,
+          reason: "player-no-longer-in-current-room"
+        };
+        onLog(entry);
+        return entry;
+      }
+
+      // A whitelist update may happen while the independent confirmation request is in flight.
+      // Re-check immediately before any enforcement decision so a newly trusted user is never blocked.
+      if (isWhitelisted(userId)) {
+        const entry = {
+          action: "whitelisted",
+          userId,
+          displayName: String(confirmedProfile.displayName || profile?.displayName || ""),
+          source,
+          reason: "whitelist-exempt-after-confirmation"
+        };
+        onLog(entry);
+        return entry;
+      }
+
       const confirmedSignals = detectProfileSignals(
         collectProfileText(confirmedProfile),
         getEnabledDomains()
@@ -124,7 +166,7 @@ export function createProfileThreatGuard({
 
       if (!isEnabled()) {
         const entry = {
-          action: whitelisted ? "whitelisted" : "match-disabled",
+          action: "match-disabled",
           ...match,
           message: "The profile match was confirmed, but protection execution is disabled."
         };
@@ -136,7 +178,6 @@ export function createProfileThreatGuard({
         const entry = {
           action: "preview",
           ...match,
-          whitelistOverride: whitelisted,
           message: "Preview mode is enabled; no block request was sent."
         };
         onLog(entry);
@@ -146,12 +187,28 @@ export function createProfileThreatGuard({
       if (blocked.has(userId)) return { action: "already-blocked", ...match };
 
       try {
-        await queue.enqueue(userId);
+        const shouldProceed = () =>
+          (typeof context.isCurrent !== "function" || context.isCurrent()) &&
+          !isWhitelisted(userId) && isEnabled() && !isPreviewOnly();
+        const queueResult = await queue.enqueue(userId, shouldProceed);
+        if (queueResult?.skipped) {
+          let entry;
+          if (typeof context.isCurrent === "function" && !context.isCurrent()) {
+            entry = { action: "stale-session", ...match, reason: "player-left-before-enforcement" };
+          } else if (isWhitelisted(userId)) {
+            entry = { action: "whitelisted", ...match, reason: "whitelist-exempt-before-enforcement" };
+          } else if (!isEnabled()) {
+            entry = { action: "match-disabled", ...match, reason: "protection-disabled-before-enforcement" };
+          } else {
+            entry = { action: "preview", ...match, reason: "preview-enabled-before-enforcement" };
+          }
+          onLog(entry);
+          return entry;
+        }
         blocked.add(userId);
         const entry = {
           action: "blocked",
-          ...match,
-          whitelistOverride: whitelisted
+          ...match
         };
         onLog(entry);
         return entry;
@@ -165,9 +222,9 @@ export function createProfileThreatGuard({
         onLog(entry);
         return entry;
       }
-    })().finally(() => inFlight.delete(userId));
+    })().finally(() => inFlight.delete(inFlightKey));
 
-    inFlight.set(userId, task);
+    inFlight.set(inFlightKey, task);
     return task;
   }
 
