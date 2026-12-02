@@ -252,6 +252,18 @@ await patchFile("src/coordinators/gameLogCoordinator.js", [
     "follow VRCX player-list restore lifecycle"
   ],
   [
+    "    if (data.length === 0) {\n        return;\n    }",
+    "    if (data.length === 0) {\n" +
+    "        // Resume from VRCX's already-committed room even when no Game Log rows are persisted yet.\n" +
+    "        void onAutoGuardVrcxRoomCommitted(\n" +
+    "            locationStore.lastLocation.location,\n" +
+    "            [...locationStore.lastLocation.playerList.values()]\n" +
+    "        );\n" +
+    "        return;\n" +
+    "    }",
+    "resume the current VRCX room when the Game Log database is empty"
+  ],
+  [
     "    let length = 0;",
     "    let length = 0;\n    let foundLocation = false;",
     "detect a restored room even when its database row is at index zero"
