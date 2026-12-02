@@ -1,12 +1,8 @@
 // Resolve a VRCX room row that was committed before its User ID was known.
 // Matching is deliberately exact and only proceeds when there is one candidate.
-export function resolvePendingVrcxPlayerIdentity({
-    playerList,
-    friendList,
-    userId,
-    displayName,
-    isFriend = false
-} = {}) {
+/** @param {any} options */
+export function resolvePendingVrcxPlayerIdentity(options = {}) {
+    const { playerList, friendList, userId, displayName, isFriend = false } = options;
     const id = String(userId || '').trim();
     const name = String(displayName || '').trim();
     if (!id || !name || !(playerList instanceof Map)) return null;
