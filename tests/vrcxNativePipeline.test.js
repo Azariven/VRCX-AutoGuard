@@ -121,8 +121,11 @@ test('paused Game Log pipeline rejects player/profile events until a room snapsh
     const pausedJoin = await pipeline.playerCommitted({ userId: 'usr_paused' });
     const pausedProfile = await pipeline.publicProfileCached({ id: 'usr_paused', bio: '' });
     const pausedLeave = await pipeline.playerRemoved('usr_paused');
+    await pipeline.roomCommitted('', []);
+    const stillPausedAfterReset = await pipeline.playerCommitted({ userId: 'usr_still_paused' });
 
     assert.equal(pausedJoin.action, 'paused');
+    assert.equal(stillPausedAfterReset.action, 'paused');
     assert.equal(pausedProfile.action, 'paused');
     assert.equal(pausedLeave.action, 'paused');
     assert.equal(joins.length, 0);
